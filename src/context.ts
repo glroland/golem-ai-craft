@@ -89,6 +89,11 @@ export class SharedContext {
     this.call = call
   }
 
+  /** The Split Brain identity in use, for logs: access is granted to this name. */
+  private get identity(): string {
+    return `agent ${this.config.agent} (client split-brain-agent-${this.config.agent})`
+  }
+
   private get forum() {
     return { domain: this.config.domain, path: this.config.forum }
   }
@@ -121,7 +126,7 @@ export class SharedContext {
     const first = !this.ready
     if (first) await this.open()
     const messages = await this.unread()
-    if (first) console.log(`[context] forum ${this.config.domain}/${this.config.forum} is ready`)
+    if (first) console.log(`[context] forum ${this.config.domain}/${this.config.forum} is ready for ${this.identity}`)
     this.ready = true
     const others = messages.filter((m) => !m.deleted && !m.text.startsWith(`${this.name}: `))
     for (const { text } of first ? others.slice(-BACKLOG) : others) {
@@ -138,7 +143,7 @@ export class SharedContext {
         if (failing) console.log('[context] connected again')
         failing = ''
       } catch (error) {
-        const message = error instanceof Error ? error.message : String(error)
+        const message = `as ${this.identity} in domain ${this.config.domain}, forum ${this.config.forum}: ${error instanceof Error ? error.message : String(error)}`
         if (error instanceof PermanentError) {
           this.stopped = message
           console.error(`[context] ${message}\n[context] giving up on shared context; fix this and restart`)
