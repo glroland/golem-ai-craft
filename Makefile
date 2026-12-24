@@ -32,9 +32,9 @@ run: $(TMP) $(LOGS) node_modules ## Start an agent (AGENT=scout)
 	@log="$(LOGS)/$(AGENT)-$$(date +%Y%m%d-%H%M%S).log"; echo "logging to $$log"; \
 	bash -c 'set -o pipefail; node --env-file-if-exists=.env --import tsx src/index.ts "$$1" 2>&1 | tee -i "$$2"' run "$(MISSION)" "$$log"
 
-new: ## Create a mission file from the example (AGENT=name)
+new: ## Create a mission file from scout.yaml (AGENT=name)
 	@test ! -e $(MISSION) || { echo "$(MISSION) already exists"; exit 1; }
-	cp missions/example.yaml $(MISSION)
+	cp missions/scout.yaml $(MISSION)
 	@echo "edit $(MISSION) (name, mission, server, model)"
 
 ping: $(TMP) node_modules ## Show the server version (SERVER=host:port)

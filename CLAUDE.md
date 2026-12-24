@@ -56,7 +56,7 @@ Behavior that spans files:
 - The LLM is any OpenAI-compatible endpoint. A key is sent only if `llm.apiKeyEnv` names one.
 - The mission file is validated strictly (`src/config.ts`) and frozen. The Helm values files use
   the same shape, so a schema change must be reflected in `values-ocp.yaml`, `values-k3s.yaml`
-  and `missions/example.yaml`.
+  and `missions/scout.yaml`.
 - One image for all agents; missions are deployment config. The chart makes one Deployment per
   `agents:` entry, merging it over the shared `config:` block.
 - The image contains only the package files and `src/` (`deploy/Containerfile.dockerignore`), so
