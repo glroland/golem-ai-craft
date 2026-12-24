@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { parseConfig } from '../src/config.ts'
-import { teleport, teleportCommand } from '../src/teleport.ts'
+import { teleport, playerCommand } from '../src/teleport.ts'
 
 const config = (extra = '') => parseConfig(`
 name: Scout
@@ -12,11 +12,12 @@ ${extra}`)
 
 test('only the exact phrase, addressed to this bot, is a teleport', () => {
   const c = config()
-  assert.equal(teleportCommand(c, 'Scout, tp here!', false), 'here')
-  assert.equal(teleportCommand(c, 'take me Scout', false), 'take')
-  assert.equal(teleportCommand(c, 'tp here', true), 'here')
-  assert.equal(teleportCommand(c, 'tp here', false), undefined)
-  assert.equal(teleportCommand(c, 'Scout take me to the village', false), undefined)
+  assert.equal(playerCommand(c, 'Scout, tp here!', false), 'here')
+  assert.equal(playerCommand(c, 'take me Scout', false), 'take')
+  assert.equal(playerCommand(c, 'tp here', true), 'here')
+  assert.equal(playerCommand(c, 'tp here', false), undefined)
+  assert.equal(playerCommand(c, 'Scout, mine here', false), 'mine')
+  assert.equal(playerCommand(c, 'Scout take me to the village', false), undefined)
 })
 
 test('teleports are for listed operators and stay inside the area', async () => {

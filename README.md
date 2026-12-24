@@ -102,6 +102,24 @@ they do not run while the agent is following someone. Set `checkInMinutes` to le
 turn now and then while you are away. Messages from other agents and game events such as a death
 still call the model. A misspelled tool or argument stops the agent at startup.
 
+## Mining
+
+Each agent has one mine and gets stone and ore only from it (`mine` tool); `collect_blocks` only
+cuts logs from trees with natural leaves, so log walls are left alone. The mine is a staircase 16 to 24
+blocks down, sometimes with landings, then a main tunnel with branches. Depth, branch spacing and
+branch length (up to 8) vary from mine to mine, but the layout depends only on the entrance, so it
+survives restarts. It is dug only through natural ground and stops at
+anything else, at water or lava, at a drop or at the edge of `area`.
+
+The agent announces the entrance in chat (and to the other agents) when it opens one. By default it
+opens where it stands, only if nothing built is within 8 blocks. To choose the place yourself, stand
+there, face the way it should go and say `Scout, mine here` (operators only). Mines are at least 16
+blocks apart. They are recorded on the server (`data get storage golem:mines`), which needs the
+server console password; without it an agent forgets its mine on restart.
+
+Stone and other natural blocks that someone built with look like natural ground, so place a mine
+away from stone buildings. Leave `movement.allowDigging` off, or walking will tunnel elsewhere.
+
 ## Behavior notes
 
 - The mission is loaded once, frozen, and sent as the system prompt on every request. Players cannot
@@ -119,6 +137,7 @@ still call the model. A misspelled tool or argument stops the agent at startup.
     src/agent.ts    system prompt and tool loop
     src/actions.ts  Minecraft tools
     src/area.ts     the box an agent stays in
+    src/mine.ts     each agent's mine
     src/start.ts    start position and equipment, sent over RCON (rcon.ts)
     src/teleport.ts in-game teleport commands
     src/inbox.ts    event queue

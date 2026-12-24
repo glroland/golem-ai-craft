@@ -9,9 +9,10 @@ import { loadConfig } from './config.ts'
 import { mcpCaller, SharedContext } from './context.ts'
 import { Inbox } from './inbox.ts'
 import { createLlm } from './llm.ts'
+import { consoleStore, memoryStore, MineShaft, type Direction } from './mine.ts'
 import { rcon } from './rcon.ts'
 import { startCommands } from './start.ts'
-import { teleport, teleportCommand, type Teleport } from './teleport.ts'
+import { playerCommand, teleport, type Teleport } from './teleport.ts'
 
 const path = process.argv[2]
 if (!path) {
@@ -46,6 +47,40 @@ function sharedContext(): SharedContext | undefined {
 }
 const shared = sharedContext()
 
+let shaft: MineShaft | undefined
+
+function createShaft(): MineShaft {
+  const run = serverConsole()
+  if (!run) console.warn('[mine] no server console password: the mine will be forgotten on restart')
+  const share = shared?.tools().find((t) => t.name === 'share')
+  return new MineShaft({
+    bot,
+    name: config.name,
+    store: run ? consoleStore(run) : memoryStore(),
+    area: config.area,
+    announce: (text) => {
+      bot.chat(text)
+      void Promise.resolve(share?.run({ message: text }, shutdown.signal))
+        .catch((error) => console.warn('[mine] could not share:', (error as Error).message))
+    },
+  })
+}
+
+/** "mine here": the operator picks the entrance by standing on it and facing the way to dig. */
+async function onMineHere(username: string) {
+  const player = bot.players[username]?.entity
+  let answer: string
+  if (!config.chat.operators.includes(username)) answer = 'Only listed operators can place my mine.'
+  else if (!player || !shaft) answer = 'I cannot see you; come closer.'
+  else {
+    // Yaw 0 faces north and grows counterclockwise.
+    const quarter = ((Math.round(player.yaw / (Math.PI / 2)) % 4) + 4) % 4
+    const dir: Direction = (['north', 'west', 'south', 'east'] as const)[quarter]!
+    answer = await shaft.open(player.position, dir).catch((error) => (error as Error).message)
+  }
+  bot.whisper(username, answer)
+}
+
 function status(bot: Bot): string {
   const p = bot.entity.position
   const online = Object.keys(bot.players).filter((n) => n !== bot.username)
@@ -55,6 +90,7 @@ function status(bot: Bot): string {
     `health ${bot.health}/20, food ${bot.food}/20`,
     bot.time.isDay ? 'day' : 'night',
     `holding ${bot.heldItem?.name ?? 'nothing'}`,
+    ...(shaft ? [shaft.describe()] : []),
     `players online: ${online.join(', ') || 'none'}`,
   ].join('; ')
 }
@@ -120,8 +156,9 @@ function onPlayerMessage(username: string, text: string, whisper: boolean) {
     bot.chat('Stopped.')
     return
   }
-  const kind = teleportCommand(config, text, whisper)
-  if (kind) return void onTeleport(kind, username)
+  const command = playerCommand(config, text, whisper)
+  if (command === 'mine') return void onMineHere(username)
+  if (command) return void onTeleport(command, username)
   inbox.push({ source: whisper ? 'whisper' : 'chat', from: username, text })
 }
 
@@ -133,7 +170,9 @@ bot.once('spawn', async () => {
   console.log(`${config.name} joined ${config.server.host}:${config.server.port} (${bot.version})`)
   await applyStart(bot)
   if (shutdown.signal.aborted) return
-  const tools = [...minecraftTools(bot, config.movement, config.area), ...(shared?.tools() ?? [])]
+  shaft = createShaft()
+  await shaft.load().catch((error) => console.error('[mine]', (error as Error).message))
+  const tools = [...minecraftTools(bot, config.movement, config.area, shaft), ...(shared?.tools() ?? [])]
   agent = new Agent({
     config, inbox, complete, tools,
     status: () => status(bot),

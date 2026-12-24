@@ -30,7 +30,7 @@ config:
   # Work done without the model while you are away, usually set per agent. See README.md.
   # idle:
   #   tasks:
-  #     - { tool: collect_blocks, args: { block: log, count: 8 } }
+  #     - { tool: mine, args: { steps: 8 } }
   autonomy:
     enabled: true
     idleSeconds: 15
@@ -73,7 +73,7 @@ contextSecret:
   name: ""
   key: token
 
-# The server's RCON password, for "start" and teleports: an existing Secret in the namespace.
+# The server's RCON password, for mine records, "start" and teleports: an existing Secret in the namespace.
 rconSecret:
   name: ""
   key: password

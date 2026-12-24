@@ -2,18 +2,21 @@ import { describeArea, inArea } from './area.ts'
 import type { Config } from './config.ts'
 
 export type Teleport = 'here' | 'take'
+export type Command = Teleport | 'mine'
 
-const PHRASES: Record<string, Teleport> = {
+const PHRASES: Record<string, Command> = {
+  'mine here': 'mine',
   'tp here': 'here', 'teleport here': 'here',
   'take me': 'take', 'tp me': 'take', 'teleport me': 'take',
 }
 
 /**
- * "Scout, tp here" / "Scout, take me": handled in code, so the model can never move players.
+ * "Scout, tp here", "Scout, take me", "Scout, mine here": handled in code, so the model can never
+ * move players or choose where an operator's mine goes.
  * Only the exact phrase counts ("take me to the village" goes to the model). In public chat the
  * bot must be named, or every bot would answer at once.
  */
-export function teleportCommand(config: Config, text: string, whisper: boolean): Teleport | undefined {
+export function playerCommand(config: Config, text: string, whisper: boolean): Command | undefined {
   const words = text.toLowerCase().replace(/[^\w\s]/g, ' ').trim().split(/\s+/)
   const name = config.name.toLowerCase()
   if (!whisper && !words.includes(name)) return

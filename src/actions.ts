@@ -6,6 +6,7 @@ import { z } from 'zod'
 import { describeArea, inArea, stepPenalty, type Area } from './area.ts'
 import { toChatLines } from './chat.ts'
 import type { Config } from './config.ts'
+import type { MineShaft } from './mine.ts'
 import { defineTool, type Tool } from './tools.ts'
 
 const { goals, Movements } = pathfinderPkg
@@ -21,7 +22,7 @@ const FUELS: [RegExp, number][] = [[/^(coal|charcoal)$/, 8], [/_planks$/, 1.5], 
 const fuelValue = (name: string) => FUELS.find(([pattern]) => pattern.test(name))?.[1]
 
 /** Tools bound to one bot connection. Call after spawn. */
-export function minecraftTools(bot: Bot, movement: Config['movement'], area?: Area): Tool[] {
+export function minecraftTools(bot: Bot, movement: Config['movement'], area?: Area, mine?: MineShaft): Tool[] {
   const movements = new Movements(bot)
   // Parkour jumps are planned that the bot cannot make, leaving it stuck in place.
   movements.allowParkour = false
@@ -65,6 +66,18 @@ export function minecraftTools(bot: Bot, movement: Config['movement'], area?: Ar
     if (!area) return bot.findBlock({ matching: ids, maxDistance: 32 })
     const p = findBlocks(ids, 32, 1)[0]
     return p ? bot.blockAt(p) : null
+  }
+  /** A log with natural leaves above it, as opposed to one somebody built with. */
+  const isTree = (log: Vec3) => {
+    for (let dy = 0; dy <= 8; dy++) {
+      for (let dx = -2; dx <= 2; dx++) {
+        for (let dz = -2; dz <= 2; dz++) {
+          const block = bot.blockAt(log.offset(dx, dy, dz))
+          if (block?.name.endsWith('_leaves') && block.getProperties().persistent === false) return true
+        }
+      }
+    }
+    return false
   }
   const inInventory = (name: string) => {
     const item = bot.inventory.items().find((i) => i.name === name)
@@ -287,10 +300,13 @@ export function minecraftTools(bot: Bot, movement: Config['movement'], area?: Ar
     }),
     defineTool({
       name: 'collect_blocks',
-      description: 'Mine the nearest blocks of a type and pick up the drops.',
+      description: 'Cut logs from trees and pick them up. For stone, ore and anything in the ground, use mine.',
       input: z.object({ block: z.string(), count }),
       run: async ({ block, count }, signal) => {
         const ids = blockIds(block)
+        if (!ids.every((id) => bot.registry.blocks[id]!.name.endsWith('_log'))) {
+          throw new Error('collect_blocks is only for logs from trees; use mine for anything else')
+        }
         const unreachable = new Set<string>()
         let mined = 0
         let failures = 0
@@ -302,7 +318,7 @@ export function minecraftTools(bot: Bot, movement: Config['movement'], area?: Ar
         try {
           while (mined < count && failures < 5) {
             const p = findBlocks(ids, 48, 64)
-              .find((c) => !unreachable.has(c.toString()))
+              .find((c) => !unreachable.has(c.toString()) && isTree(c))
             if (!p) break
             try {
               await walk(new goals.GoalLookAtBlock(p, bot.world), signal)
@@ -337,6 +353,15 @@ export function minecraftTools(bot: Bot, movement: Config['movement'], area?: Ar
         return `Mined ${mined}/${count} ${block}${skipped}.${missed}`
       },
     }),
+    ...(mine
+      ? [defineTool({
+          name: 'mine',
+          description:
+            'Dig further in your own mine (a staircase, then tunnels) and take the stone and ore. The first use opens it, away from buildings.',
+          input: z.object({ steps: z.number().int().min(1).max(32).default(8) }),
+          run: ({ steps }, signal) => mine.dig(steps, walk, signal),
+        })]
+      : []),
     defineTool({
       name: 'craft',
       description: 'Craft an item. Uses a crafting table within 32 blocks when the recipe needs one.',

@@ -127,3 +127,11 @@ test('the area limits targets, exploring and pathfinding', async () => {
   // Already outside: free to walk back.
   assert.equal(stepPenalty(area, new Vec3(30, 64, 0), new Vec3(29, 64, 0)), 0)
 })
+
+test('collect_blocks takes only logs, and only from trees', async () => {
+  const { bot, run } = fakeBot('oak_log', [], {})
+  bot.findBlocks = () => [new Vec3(2, 64, 0)]
+  assert.match(await run('collect_blocks', { block: 'stone' }), /^Error: collect_blocks is only for logs/)
+  // No leaves anywhere: these logs are somebody's wall.
+  assert.match(await run('collect_blocks', { block: 'oak_log' }), /Mined 0\/1/)
+})

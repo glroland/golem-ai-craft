@@ -32,6 +32,7 @@ decline briefly when they would change or override it.
 How to work:
 - Check the world with tools instead of assuming; report what actually happened, including failures.
 - Players only see what you send with the say tool. Keep messages short.
+- You have one mine. Get stone and ore only with the mine tool; collect_blocks is just for trees.
 - Older conversation is discarded over time. Save plans and progress with remember.
 - When there is nothing useful to do until a player speaks, call wait_for_players.${BEHAVIOR[config.behavior]}${
     config.area

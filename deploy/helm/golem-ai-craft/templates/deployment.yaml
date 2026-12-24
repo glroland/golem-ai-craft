@@ -38,10 +38,7 @@ spec:
         - name: agent
           image: "{{ $.Values.image.repository }}:{{ $.Values.image.tag }}"
           imagePullPolicy: {{ $.Values.image.pullPolicy }}
-          {{- /* The console password goes only to agents that use it: for "start" or teleports. */}}
-          {{- $operators := dig "chat" "operators" (dig "chat" "operators" list $.Values.config) $agent }}
-          {{- $rcon := and $.Values.rconSecret.name (or $agent.start $.Values.config.start $operators) }}
-          {{- if or $.Values.apiKeySecret.name $.Values.contextSecret.name $rcon }}
+          {{- if or $.Values.apiKeySecret.name $.Values.contextSecret.name $.Values.rconSecret.name }}
           env:
             {{- with $.Values.apiKeySecret }}
             {{- if .name }}
@@ -61,12 +58,14 @@ spec:
                   key: {{ .key }}
             {{- end }}
             {{- end }}
-            {{- if $rcon }}
+            {{- with $.Values.rconSecret }}
+            {{- if .name }}
             - name: RCON_PASSWORD
               valueFrom:
                 secretKeyRef:
-                  name: {{ $.Values.rconSecret.name }}
-                  key: {{ $.Values.rconSecret.key }}
+                  name: {{ .name }}
+                  key: {{ .key }}
+            {{- end }}
             {{- end }}
           {{- end }}
           securityContext:

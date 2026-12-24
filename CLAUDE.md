@@ -46,6 +46,8 @@ Behavior that spans files:
   tool. A new tool that acts on a position must check it too.
 - **Idle tasks** (`idle` in the mission) are tool calls `Agent` runs without the model, while no
   watched player is online or the model is waiting. `stop` and LLM errors disable them too.
+- **Mining** goes through `src/mine.ts`: one recorded mine per agent, dug in a layout seeded by the entrance, through
+  natural blocks only. Don't add tools that break blocks elsewhere; `collect_blocks` is trees only.
 - Chat output goes through `toChatLines`, which strips leading `/` so the model cannot run server
   commands.
 
