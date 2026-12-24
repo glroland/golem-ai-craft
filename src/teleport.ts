@@ -6,7 +6,7 @@ export type Command = Teleport | 'mine'
 
 const PHRASES: Record<string, Command> = {
   'mine here': 'mine',
-  'tp here': 'here', 'teleport here': 'here',
+  'tp here': 'here', 'teleport here': 'here', 'tp to me': 'here', 'teleport to me': 'here',
   'take me': 'take', 'tp me': 'take', 'teleport me': 'take',
 }
 

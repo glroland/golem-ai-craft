@@ -13,6 +13,7 @@ ${extra}`)
 test('only the exact phrase, addressed to this bot, is a teleport', () => {
   const c = config()
   assert.equal(playerCommand(c, 'Scout, tp here!', false), 'here')
+  assert.equal(playerCommand(c, 'Scout, teleport to me', false), 'here')
   assert.equal(playerCommand(c, 'take me Scout', false), 'take')
   assert.equal(playerCommand(c, 'tp here', true), 'here')
   assert.equal(playerCommand(c, 'tp here', false), undefined)

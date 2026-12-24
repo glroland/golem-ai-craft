@@ -83,10 +83,13 @@ in `AGENTS`. Options are at `deploy/split-brain-secret.sh --help`.
 Talk in chat or `/msg Scout ...`. Saying `stop` (or `Scout stop`) cancels the current action
 immediately and pauses autonomy until you speak again.
 
-`Scout, tp here` brings the bot to you and `Scout, take me` takes you to it (in a whisper, the name
+`Scout, tp here` (or `teleport to me`) brings the bot to you and `Scout, take me` takes you to it (in a whisper, the name
 is not needed). These are handled in code, not by the model. They work only for names listed in
 `chat.operators` and need the server console password, as `start` does (below). A bot with an `area`
 will not come to you outside it. Offline mode does not verify names.
+
+With the server console password, the model can also look up where any online player is
+(`locate_players`) and walk to one it cannot see, and find the nearest village (`find_village`). Without it, it only finds players in sight.
 
 ## Behavior and area
 
@@ -106,7 +109,8 @@ each time it joins, including after a restart. It does not run again after a dea
 This uses the server console, so the server needs `enable-rcon=true` and an `rcon.password`, and
 the agent needs that password: `RCON_PASSWORD` in `.env`, or an existing Secret named in
 `rconSecret` for Kubernetes. The password gives full control of the server and RCON sends it
-unencrypted, so keep the port off the internet. The model has no access to it. Without the
+unencrypted, so keep the port off the internet. The model cannot run commands on it; it can only ask
+where a player is. Without the
 password the agent starts anyway, where it is and with what it has.
 
 ## Appearance
@@ -172,6 +176,8 @@ away from stone buildings. Leave `movement.allowDigging` off, or walking will tu
     src/area.ts     the box an agent stays in
     src/mine.ts     each agent's mine
     src/start.ts    start position and equipment, sent over RCON (rcon.ts)
+    src/recipes.ts  crafting and smelting recipe lookup
+    src/players.ts  player location lookups
     src/teleport.ts in-game teleport commands
     src/inbox.ts    event queue
     src/context.ts  shared context between agents (MCP)

@@ -34,7 +34,7 @@ appearance:
   disguise: wolf   # wolf, cat, fox, pig, cow, sheep, chicken, horse, panda, parrot, villager, iron_golem, zombie, skeleton, creeper, enderman (and other mob types)
 
 chat:
-  operators: []          # usernames allowed to instruct the agent; [] = anyone
+  operators: [VTStrat0s] # usernames allowed to instruct the agent; [] = anyone
   respondTo: all         # "all" public chat, or "mention" (name in message). Whispers always count.
 
 autonomy:

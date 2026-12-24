@@ -200,7 +200,7 @@ bot.once('spawn', async () => {
   if (shutdown.signal.aborted) return
   shaft = createShaft()
   await shaft.load().catch((error) => console.error('[mine]', (error as Error).message))
-  const tools = [...minecraftTools(bot, config.movement, config.area, shaft), ...(shared?.tools() ?? [])]
+  const tools = [...minecraftTools(bot, config.movement, config.area, shaft, serverConsole()), ...(shared?.tools() ?? [])]
   agent = new Agent({
     config, inbox, complete, tools,
     status: () => status(bot),

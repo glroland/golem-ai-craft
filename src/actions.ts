@@ -7,6 +7,8 @@ import { describeArea, inArea, stepPenalty, type Area } from './area.ts'
 import { toChatLines } from './chat.ts'
 import type { Config } from './config.ts'
 import type { MineShaft } from './mine.ts'
+import { locatePlayer, locateVillage, type Console, type Location } from './players.ts'
+import { describeRecipes } from './recipes.ts'
 import { defineTool, type Tool } from './tools.ts'
 
 const { goals, Movements } = pathfinderPkg
@@ -22,7 +24,9 @@ const FUELS: [RegExp, number][] = [[/^(coal|charcoal)$/, 8], [/_planks$/, 1.5], 
 const fuelValue = (name: string) => FUELS.find(([pattern]) => pattern.test(name))?.[1]
 
 /** Tools bound to one bot connection. Call after spawn. */
-export function minecraftTools(bot: Bot, movement: Config['movement'], area?: Area, mine?: MineShaft): Tool[] {
+export function minecraftTools(
+  bot: Bot, movement: Config['movement'], area?: Area, mine?: MineShaft, run?: Console,
+): Tool[] {
   const movements = new Movements(bot)
   // Parkour jumps are planned that the bot cannot make, leaving it stuck in place.
   movements.allowParkour = false
@@ -88,6 +92,13 @@ export function minecraftTools(bot: Bot, movement: Config['movement'], area?: Ar
     const entity = bot.players[username]?.entity
     if (!entity) throw new Error(`cannot see ${username} (offline or too far away)`)
     return entity
+  }
+
+  /** Where a player is: seen by the bot, or else asked of the server. */
+  const locate = async (username: string): Promise<Location | undefined> => {
+    const seen = bot.players[username]?.entity?.position
+    if (seen) return { x: seen.x, y: seen.y, z: seen.z, dimension: bot.game.dimension }
+    return run && locatePlayer(run, username)
   }
 
   async function walk(goal: InstanceType<typeof goals.Goal>, signal: AbortSignal) {
@@ -197,6 +208,43 @@ export function minecraftTools(bot: Bot, movement: Config['movement'], area?: Ar
       },
     }),
     defineTool({
+      name: 'locate_players',
+      description: 'Find where players are, however far away. Lists everyone online unless "username" is given.',
+      input: z.object({ username: z.string().optional() }),
+      run: async ({ username }) => {
+        const names = username ? [username] : Object.keys(bot.players).filter((n) => n !== bot.username)
+        const lines: string[] = []
+        for (const name of names) {
+          const p = await locate(name)
+          if (!p) {
+            lines.push(`${name}: unknown (offline${run ? '' : ', or too far away to see'})`)
+            continue
+          }
+          const spot = new Vec3(p.x, p.y, p.z)
+          const distance = p.dimension === bot.game.dimension
+            ? `, ${Math.round(spot.distanceTo(bot.entity.position))} blocks away` : ''
+          lines.push(`${name}: ${at(spot)} in ${p.dimension}${distance}`)
+        }
+        return lines.join('\n') || 'No other players are online.'
+      },
+    }),
+    ...(run
+      ? [defineTool({
+          name: 'find_village',
+          description:
+            'Find the village nearest to you, or to the point "from", at any distance. Ask from far-off points to find others.',
+          input: z.object({ from: z.object({ x: z.number(), z: z.number() }).optional() }),
+          run: async ({ from }) => {
+            const village = await locateVillage(run, bot.username, from)
+            if (!village) return 'The server found no village there.'
+            const { kind, x, z } = village
+            const me = bot.entity.position
+            const distance = Math.round(Math.hypot(x - me.x, z - me.z))
+            return `${kind} at x=${x}, z=${z} in ${bot.game.dimension}, ${distance} blocks from you.`
+          },
+        })]
+      : []),
+    defineTool({
       name: 'find_blocks',
       description: 'Find positions of the nearest blocks of one type.',
       input: z.object({ block: z.string(), count, maxDistance: z.number().int().min(4).max(128).default(48) }),
@@ -213,11 +261,11 @@ export function minecraftTools(bot: Bot, movement: Config['movement'], area?: Ar
     }),
     defineTool({
       name: 'go_to',
-      description: 'Walk to coordinates.',
-      input: coord.extend({ range: z.number().min(0).max(16).default(1) }),
+      description: 'Walk to coordinates. Leave out y if you do not know the height.',
+      input: coord.partial({ y: true }).extend({ range: z.number().min(0).max(16).default(1) }),
       run: async ({ x, y, z, range }, signal) => {
-        requireInside({ x, y, z }, 'that spot')
-        await walk(new goals.GoalNear(x, y, z, range), signal)
+        requireInside({ x, y: y ?? bot.entity.position.y, z }, 'that spot')
+        await walk(y === undefined ? new goals.GoalNearXZ(x, z, range) : new goals.GoalNear(x, y, z, range), signal)
         return `Arrived at ${at(bot.entity.position)}.`
       },
     }),
@@ -226,8 +274,11 @@ export function minecraftTools(bot: Bot, movement: Config['movement'], area?: Ar
       description: 'Walk to a player.',
       input: z.object({ username: z.string() }),
       run: async ({ username }, signal) => {
-        const p = player(username).position
+        const p = await locate(username)
+        if (!p) throw new Error(`cannot find ${username} (offline${run ? '' : ' or too far away'})`)
+        if (p.dimension !== bot.game.dimension) throw new Error(`${username} is in ${p.dimension}`)
         requireInside(p, username)
+        signal.throwIfAborted()
         await walk(new goals.GoalNear(p.x, p.y, p.z, 2), signal)
         return `Reached ${username}.`
       },
@@ -362,6 +413,14 @@ export function minecraftTools(bot: Bot, movement: Config['movement'], area?: Ar
           run: ({ steps }, signal) => mine.dig(steps, walk, signal),
         })]
       : []),
+    defineTool({
+      name: 'recipe',
+      description: 'Look up how to craft or smelt an item, and what smelting it makes.',
+      input: z.object({ item: z.string() }),
+      run: ({ item }) =>
+        // true: include recipes that need a table, whether or not one is near.
+        describeRecipes(item, bot.recipesAll(itemId(item), null, true), (id) => bot.registry.items[id]!.name),
+    }),
     defineTool({
       name: 'craft',
       description: 'Craft an item. Uses a crafting table within 32 blocks when the recipe needs one.',
