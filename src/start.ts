@@ -19,3 +19,6 @@ export function startCommands(name: string, start: Start, carried: { name: strin
   }
   return commands
 }
+
+/** LibsDisguises console command. Both values are validated by the config schema. */
+export const disguiseCommand = (name: string, disguise: string) => `disguiseplayer ${name} ${disguise}`

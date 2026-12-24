@@ -18,6 +18,11 @@ const start = z.strictObject({
   ).default({}),
 })
 
+/** How other players see the agent. Applied through the server console; needs the LibsDisguises plugin. */
+const appearance = z.strictObject({
+  disguise: z.string().regex(/^[a-z_]+$/, 'must be a mob type like wolf'),
+})
+
 /** Tool calls run by code, without the model, when there is no one to work for. */
 const idle = z.strictObject({
   /** away: nobody in "watch" is online. waiting: the model called wait_for_players. */
@@ -53,7 +58,8 @@ const fields = z.strictObject({
   /** The box the agent stays in. Unlimited unless present. */
   area: area.optional(),
   start: start.optional(),
-  /** The server console, used only for "start". The password is read from the named env var. */
+  appearance: appearance.optional(),
+  /** The server console, for "start", "appearance", teleports and mine records. The password is read from the named env var. */
   rcon: z.strictObject({
     host: z.string().optional(), // default: server.host
     port: z.number().int().default(25575),

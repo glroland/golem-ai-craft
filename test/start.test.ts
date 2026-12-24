@@ -3,7 +3,7 @@ import { createServer } from 'node:net'
 import { test } from 'node:test'
 import { parseConfig } from '../src/config.ts'
 import { packet, rcon } from '../src/rcon.ts'
-import { startCommands } from '../src/start.ts'
+import { disguiseCommand, startCommands } from '../src/start.ts'
 
 const yaml = (extra: string) => `
 name: Scout
@@ -20,6 +20,12 @@ test('start tops up equipment and rejects unsafe or misplaced settings', () => {
   assert.throws(() => parseConfig(yaml(
     'area: { min: { x: 0, z: 0 }, max: { x: 9, z: 9 } }\nstart: { position: { x: 10, y: 64, z: 0 } }',
   )), /outside area/)
+})
+
+test('appearance names a disguise and rejects anything that could extend the command', () => {
+  const { appearance } = parseConfig(yaml('appearance: { disguise: wolf }'))
+  assert.equal(disguiseCommand('Scout', appearance!.disguise), 'disguiseplayer Scout wolf')
+  assert.throws(() => parseConfig(yaml('appearance: { disguise: "wolf\\nop eve" }')))
 })
 
 /** A console that accepts one password and echoes commands, replying a byte at a time. */

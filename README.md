@@ -90,6 +90,20 @@ the agent needs that password: `RCON_PASSWORD` in `.env`, or an existing Secret 
 unencrypted, so keep the port off the internet. The model has no access to it. Without the
 password the agent starts anyway, where it is and with what it has.
 
+## Appearance
+
+The agent is a player, so it looks like a person. To have others see it as a mob instead, install
+[LibsDisguises](https://www.spigotmc.org/resources/libs-disguises-free.81/) (and whatever it
+requires) on the server and add:
+
+    appearance:
+      disguise: wolf
+
+The disguise is applied over the server console each time the agent spawns, so it needs RCON set up
+as for `start` above. The server's reply is logged with `[appearance]`. It changes looks only: for
+a bot that also acts like a dog, say so in its `mission`. Removing the block does not remove a
+disguise the server has kept; run `undisguiseplayer <name>` in the console.
+
 ## Idle tasks
 
 `idle.tasks` is a list of tool calls (`{ tool, args }`) that the agent runs itself, one every

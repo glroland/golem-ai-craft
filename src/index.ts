@@ -11,7 +11,7 @@ import { Inbox } from './inbox.ts'
 import { createLlm } from './llm.ts'
 import { consoleStore, memoryStore, MineShaft, type Direction } from './mine.ts'
 import { rcon } from './rcon.ts'
-import { startCommands } from './start.ts'
+import { disguiseCommand, startCommands } from './start.ts'
 import { playerCommand, teleport, type Teleport } from './teleport.ts'
 
 const path = process.argv[2]
@@ -147,6 +147,22 @@ async function applyStart(bot: Bot) {
   }
 }
 
+async function applyAppearance() {
+  if (!config.appearance) return
+  const run = serverConsole()
+  if (!run) {
+    console.warn(`[appearance] ${config.rcon.passwordEnv} is not set; skipping disguise`)
+    return
+  }
+  try {
+    const command = disguiseCommand(config.name, config.appearance.disguise)
+    const [reply] = await run([command])
+    console.log(`[appearance] ${command} -> ${reply}`)
+  } catch (error) {
+    console.error('[appearance]', (error as Error).message)
+  }
+}
+
 function onPlayerMessage(username: string, text: string, whisper: boolean) {
   if (!accepts(config, username, text, whisper)) return
   console.log(`[${whisper ? 'whisper' : 'chat'}] <${username}> ${text}`)
@@ -166,6 +182,8 @@ bot.on('chat', (username, message) => onPlayerMessage(username, message, false))
 bot.on('whisper', (username, message) => onPlayerMessage(username, message, true))
 bot.on('death', () => inbox.push({ source: 'game', text: 'You died and will respawn. Your inventory may be lost.' }))
 
+// Every spawn, not just the first: the server may drop a disguise on death.
+bot.on('spawn', () => void applyAppearance())
 bot.once('spawn', async () => {
   console.log(`${config.name} joined ${config.server.host}:${config.server.port} (${bot.version})`)
   await applyStart(bot)

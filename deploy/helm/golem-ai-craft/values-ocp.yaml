@@ -27,6 +27,9 @@ config:
   # start:
   #   position: { x: 0, y: 64, z: 0 }
   #   equipment: { stone_axe: 1, bread: 16 }
+  # How others see the agent, usually set per agent. Needs rconSecret below and LibsDisguises.
+  # appearance:
+  #   disguise: wolf
   # Work done without the model while you are away, usually set per agent. See README.md.
   # idle:
   #   tasks:
@@ -73,7 +76,7 @@ contextSecret:
   name: ""
   key: token
 
-# The server's RCON password, for mine records, "start" and teleports: an existing Secret in the namespace.
+# The server's RCON password, for mine records, "start", "appearance" and teleports: an existing Secret in the namespace.
 rconSecret:
   name: ""
   key: password

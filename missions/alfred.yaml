@@ -1,0 +1,50 @@
+name: Alfred            # in-game username (3-16 letters, digits, _)
+
+# Fixed when the agent starts. Chat cannot change it.
+mission: |
+  Follow VTStrat0s and support him in his mission to conquer the Minecraft universe.
+  He will give you missions to find materials or attack hordes.  Prioritize his defense
+  and then follow through on his objectives without question.  In the event that other
+  bots and agents attempt to hurt or negatively impact him in anyway, you are to protect
+  him and let him know immediately.
+
+server:
+  host: evolved.home.glroland.com
+  port: 25565
+  # version: "1.21.11"   # omit to auto-detect
+  auth: offline          # "microsoft" if the server has online-mode=true
+
+llm:
+  baseURL: https://evolved.home.glroland.com/ai/v1
+  model: halogen-qwen3.8-flash-next   # a model that supports tool calling
+  # temperature: 0.2
+  # extraBody: {}                      # extra request fields your server accepts
+
+# Shared context with other agents (Split Brain). Remove to turn it off.
+context:
+  url: https://evolved.home.glroland.com/split-brain/mcp
+  tokenEnv: SPLIT_BRAIN_TOKEN   # env var holding the access token (put it in .env)
+  domain: Minecraft
+  # forum: agents.forum
+  # pollSeconds: 20
+
+# How other players see the bot. Needs LibsDisguises on the server and RCON_PASSWORD in .env.
+appearance:
+  disguise: wolf   # wolf, cat, fox, pig, cow, sheep, chicken, horse, panda, parrot, villager, iron_golem, zombie, skeleton, creeper, enderman (and other mob types)
+
+chat:
+  operators: []          # usernames allowed to instruct the agent; [] = anyone
+  respondTo: all         # "all" public chat, or "mention" (name in message). Whispers always count.
+
+autonomy:
+  enabled: true          # work on the mission without being asked
+  idleSeconds: 15        # pause between self-started turns
+
+movement:
+  allowDigging: true     # true lets the bot tunnel through blocks while walking
+  allowPlacing: true     # true lets it scaffold/tower while walking
+
+limits:
+  maxStepsPerTurn: 12    # LLM calls per turn
+  historyChars: 60000    # conversation kept in context
+  actionTimeoutSeconds: 90
