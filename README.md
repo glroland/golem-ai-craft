@@ -91,6 +91,19 @@ will not come to you outside it. Offline mode does not verify names.
 With the server console password, the model can also look up where any online player is
 (`locate_players`) and walk to one it cannot see, and find the nearest village (`find_village`). Without it, it only finds players in sight.
 
+## Getting unstuck
+
+When walks to three different places fail from the same spot, code (not the model) teleports the
+agent to `rescue.home`, else `start.position`, else an operator who is online, and whispers the
+operators. It needs the server console password, and waits five minutes before trying again.
+
+```yaml
+rescue:
+  home: { x: 0, y: 64, z: 0 }   # in the overworld
+  # afterFailures: 3
+  # enabled: false
+```
+
 ## Behavior and area
 
 `behavior` is `passive` (acts only when asked or when something happens to it), `active` (the
@@ -177,6 +190,7 @@ away from stone buildings. Leave `movement.allowDigging` off, or walking will tu
     src/mine.ts     each agent's mine
     src/start.ts    start position and equipment, sent over RCON (rcon.ts)
     src/recipes.ts  crafting and smelting recipe lookup
+    src/rescue.ts   notices a trapped agent and teleports it out
     src/players.ts  player location lookups
     src/teleport.ts in-game teleport commands
     src/inbox.ts    event queue

@@ -27,6 +27,10 @@ config:
   # start:
   #   position: { x: 0, y: 64, z: 0 }
   #   equipment: { stone_axe: 1, bread: 16 }
+  # Where to teleport a trapped agent (default: start.position, else an online operator). Needs
+  # rconSecret below. It is on by default; only set this once image.tag is a build that supports it.
+  # rescue:
+  #   home: { x: 0, y: 64, z: 0 }
   # How others see the agent, usually set per agent. Needs rconSecret below and LibsDisguises.
   # appearance:
   #   disguise: wolf

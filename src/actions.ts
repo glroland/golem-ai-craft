@@ -26,6 +26,8 @@ const fuelValue = (name: string) => FUELS.find(([pattern]) => pattern.test(name)
 /** Tools bound to one bot connection. Call after spawn. */
 export function minecraftTools(
   bot: Bot, movement: Config['movement'], area?: Area, mine?: MineShaft, run?: Console,
+  /** Told how each walk ended, to notice when the bot is trapped. */
+  onWalk?: (arrived: boolean, target: string) => void,
 ): Tool[] {
   const movements = new Movements(bot)
   // Parkour jumps are planned that the bot cannot make, leaving it stuck in place.
@@ -113,10 +115,14 @@ export function minecraftTools(
       }
       last = bot.entity.position.clone()
     }, 8000)
+    // Goals keep their target in different places.
+    const { x, z, pos } = goal as { x?: number; z?: number; pos?: Vec3 }
+    const target = `${Math.floor(x ?? pos?.x ?? 0)},${Math.floor(z ?? pos?.z ?? 0)}`
     try {
       await bot.pathfinder.goto(goal)
     } catch (error) {
       signal.throwIfAborted()
+      onWalk?.(false, target)
       if (stuck) throw new Error(`got stuck at ${at(bot.entity.position)}; try another route or target`)
       throw error
     } finally {
@@ -127,6 +133,7 @@ export function minecraftTools(
     // goto() also resolves when there is no path at all, so check where we ended up.
     const here = bot.entity.position.floored()
     const arrived = [here, here.offset(0, 1, 0)].some((p) => goal.isEnd(p as unknown as Parameters<typeof goal.isEnd>[0]))
+    onWalk?.(arrived, target)
     if (!arrived) throw new Error(`no walkable path from ${at(here)}`)
   }
 

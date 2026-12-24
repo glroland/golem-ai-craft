@@ -13,6 +13,7 @@ import { Inbox } from './inbox.ts'
 import { createLlm } from './llm.ts'
 import { consoleStore, memoryStore, MineShaft, type Direction } from './mine.ts'
 import { rcon } from './rcon.ts'
+import { rescue, StuckDetector } from './rescue.ts'
 import { disguiseCommand, startCommands } from './start.ts'
 import { playerCommand, teleport, type Teleport } from './teleport.ts'
 
@@ -112,6 +113,34 @@ function serverConsole() {
   return password ? (commands: string[]) => rcon(host, port, password, commands) : undefined
 }
 
+const stuck = new StuckDetector(config.rescue.afterFailures)
+
+function onWalk(arrived: boolean, target: string) {
+  if (!config.rescue.enabled) return
+  if (arrived) stuck.arrived()
+  else if (stuck.failed(bot.entity.position, target)) void onStuck()
+}
+
+async function onStuck() {
+  const from = bot.entity.position.floored()
+  const online = Object.keys(bot.players).filter((n) => n !== bot.username)
+  let outcome: string
+  try {
+    const run = serverConsole()
+    if (!run) throw new Error('I have no server console password')
+    const to = await rescue(config, run, online)
+    // Otherwise a walk under way would carry the bot back.
+    bot.pathfinder.setGoal(null)
+    agent?.resume()
+    outcome = `I was stuck at ${from} and teleported to ${to}.`
+    inbox.push({ source: 'game', text: `You were stuck at ${from} and have been teleported to ${to}. Carry on, and avoid that spot.` })
+  } catch (error) {
+    outcome = `I am stuck at ${from} and could not get out: ${(error as Error).message}.`
+  }
+  console.warn(`[rescue] ${outcome}`)
+  for (const name of config.chat.operators.filter((n) => online.includes(n))) bot.whisper(name, outcome)
+}
+
 async function onTeleport(kind: Teleport, username: string) {
   const run = serverConsole()
   let answer = 'Teleporting is not set up: I have no server console password.'
@@ -200,7 +229,7 @@ bot.once('spawn', async () => {
   if (shutdown.signal.aborted) return
   shaft = createShaft()
   await shaft.load().catch((error) => console.error('[mine]', (error as Error).message))
-  const tools = [...minecraftTools(bot, config.movement, config.area, shaft, serverConsole()), ...(shared?.tools() ?? [])]
+  const tools = [...minecraftTools(bot, config.movement, config.area, shaft, serverConsole(), onWalk), ...(shared?.tools() ?? [])]
   agent = new Agent({
     config, inbox, complete, tools,
     status: () => status(bot),

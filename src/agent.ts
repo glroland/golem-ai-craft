@@ -122,6 +122,11 @@ export class Agent {
     this.abort.abort(new Error('stopped'))
   }
 
+  /** Work again after waiting for help that is no longer needed. A player's "stop" still holds. */
+  resume(): void {
+    if (!this.stopped) this.paused = false
+  }
+
   async run(signal: AbortSignal): Promise<void> {
     signal.addEventListener('abort', () => {
       this.stop()

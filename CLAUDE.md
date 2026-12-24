@@ -42,6 +42,8 @@ Behavior that spans files:
 - **Stop** is handled in code in `index.ts`, not by the model, so it works mid-turn.
 - **Paused** (after `stop`, `wait_for_players` or an LLM error) only disables the autonomy timer.
   Any queued event still runs a turn, but only `chat` and `whisper` clear the pause.
+- **Rescue** (`src/rescue.ts`): failed walks reported by `walk` in `actions.ts` make code teleport a
+  trapped agent. A new way of walking should report to it too.
 - **Area** (`src/area.ts`) is enforced twice: pathfinder exclusions for walking, and checks in each
   tool. A new tool that acts on a position must check it too.
 - **Idle tasks** (`idle` in the mission) are tool calls `Agent` runs without the model, while no

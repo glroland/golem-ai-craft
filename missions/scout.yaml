@@ -42,8 +42,13 @@ autonomy:
   idleSeconds: 15        # pause between self-started turns
 
 movement:
-  allowDigging: false    # true lets the bot tunnel through blocks while walking
-  allowPlacing: false    # true lets it scaffold/tower while walking
+  allowDigging: true     # true lets the bot tunnel through blocks while walking
+  allowPlacing: true     # true lets it scaffold/tower while walking
+
+# Teleports the agent out when it is trapped. Needs RCON_PASSWORD. Without "home" (or start.position)
+# it goes to an operator who is online.
+# rescue:
+#   home: { x: 0, y: 64, z: 0 }
 
 limits:
   maxStepsPerTurn: 12    # LLM calls per turn
