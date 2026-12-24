@@ -4,6 +4,7 @@ import { minecraftTools } from './actions.ts'
 import { Agent } from './agent.ts'
 import { accepts, isStopCommand } from './chat.ts'
 import { loadConfig } from './config.ts'
+import { mcpCaller, SharedContext } from './context.ts'
 import { Inbox } from './inbox.ts'
 import { createLlm } from './llm.ts'
 
@@ -27,6 +28,18 @@ bot.loadPlugin(pathfinderPkg.pathfinder)
 const inbox = new Inbox()
 const shutdown = new AbortController()
 let agent: Agent | undefined
+
+function sharedContext(): SharedContext | undefined {
+  if (!config.context) return
+  const { url, tokenEnv } = config.context
+  const token = process.env[tokenEnv]
+  if (!token) {
+    console.warn(`[context] ${tokenEnv} is not set; running without shared context`)
+    return
+  }
+  return new SharedContext(config.name, config.context, mcpCaller(url, token))
+}
+const shared = sharedContext()
 
 function status(bot: Bot): string {
   const p = bot.entity.position
@@ -58,9 +71,11 @@ bot.on('death', () => inbox.push({ source: 'game', text: 'You died and will resp
 
 bot.once('spawn', () => {
   console.log(`${config.name} joined ${config.server.host}:${config.server.port} (${bot.version})`)
-  agent = new Agent({ config, inbox, complete, tools: minecraftTools(bot, config.movement), status: () => status(bot) })
+  const tools = [...minecraftTools(bot, config.movement), ...(shared?.tools() ?? [])]
+  agent = new Agent({ config, inbox, complete, tools, status: () => status(bot) })
   inbox.push({ source: 'game', text: 'You just joined the world.' })
   void agent.run(shutdown.signal)
+  void shared?.run(inbox, shutdown.signal)
 })
 
 bot.on('kicked', (reason) => console.error('Kicked:', JSON.stringify(reason)))

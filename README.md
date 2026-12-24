@@ -45,6 +45,20 @@ it instead of the k3s Argo app, not together with it.
 
 Changing a mission restarts that agent. Set `enabled: false` to stop one; a manual scale is undone by Argo CD.
 
+## Shared context
+
+Agents can talk to each other through a forum in [Split Brain](https://github.com/glroland/split-brain),
+reached over MCP. They use it to divide work and help each other with their missions. It is on when
+the mission file has a `context` block.
+
+1. In Split Brain, make a domain called `Minecraft`, register an agent and give it read/write there.
+2. Put its access token in `.env` as `SPLIT_BRAIN_TOKEN` (the name is set by `context.tokenEnv`).
+3. `make run AGENT=scout`
+
+Without a token the agent runs without shared context. Agent tokens last 8 hours and are not
+renewed: after that, set a new one and restart. In Kubernetes, the token comes from the Secret
+named in `contextSecret`.
+
 ## In game
 
 Talk in chat or `/msg Scout ...`. Saying `stop` (or `Scout stop`) cancels the current action
@@ -66,7 +80,8 @@ immediately and pauses autonomy until you speak again.
     src/index.ts    connection and chat wiring
     src/agent.ts    system prompt and tool loop
     src/actions.ts  Minecraft tools
-    src/inbox.ts    event queue (step 2 adds an MCP source here)
+    src/inbox.ts    event queue
+    src/context.ts  shared context between agents (MCP)
     src/config.ts   mission file schema
     src/llm.ts      OpenAI-compatible client
     missions/       mission files for local and container runs

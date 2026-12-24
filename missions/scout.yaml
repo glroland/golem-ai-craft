@@ -18,6 +18,14 @@ llm:
   # temperature: 0.2
   # extraBody: {}                      # extra request fields your server accepts
 
+# Shared context with other agents (Split Brain). Remove to turn it off.
+context:
+  url: https://evolved.home.glroland.com/split-brain/mcp
+  tokenEnv: SPLIT_BRAIN_TOKEN   # env var holding the access token (put it in .env)
+  domain: Minecraft
+  # forum: agents.forum
+  # pollSeconds: 20
+
 chat:
   operators: []          # usernames allowed to instruct the agent; [] = anyone
   respondTo: all         # "all" public chat, or "mention" (name in message). Whispers always count.

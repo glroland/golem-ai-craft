@@ -38,15 +38,26 @@ spec:
         - name: agent
           image: "{{ $.Values.image.repository }}:{{ $.Values.image.tag }}"
           imagePullPolicy: {{ $.Values.image.pullPolicy }}
-          {{- with $.Values.apiKeySecret }}
-          {{- if .name }}
+          {{- if or $.Values.apiKeySecret.name $.Values.contextSecret.name }}
           env:
+            {{- with $.Values.apiKeySecret }}
+            {{- if .name }}
             - name: LLM_API_KEY
               valueFrom:
                 secretKeyRef:
                   name: {{ .name }}
                   key: {{ .key }}
-          {{- end }}
+            {{- end }}
+            {{- end }}
+            {{- with $.Values.contextSecret }}
+            {{- if .name }}
+            - name: SPLIT_BRAIN_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .name }}
+                  key: {{ .key }}
+            {{- end }}
+            {{- end }}
           {{- end }}
           securityContext:
             allowPrivilegeEscalation: false

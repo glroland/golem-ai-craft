@@ -19,5 +19,8 @@ own keys. "enabled" is chart-only and is not passed to the agent.
 {{- if .root.Values.apiKeySecret.name -}}
 {{- $_ := set $config.llm "apiKeyEnv" "LLM_API_KEY" -}}
 {{- end -}}
+{{- if and .root.Values.contextSecret.name $config.context -}}
+{{- $_ := set $config.context "tokenEnv" "SPLIT_BRAIN_TOKEN" -}}
+{{- end -}}
 {{- toYaml $config -}}
 {{- end -}}

@@ -13,6 +13,7 @@
     "test": "node --import tsx --test \"test/*.test.ts\""
   },
   "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.32.3",
     "minecraft-data": "^3.120.0",
     "minecraft-protocol": "^1.68.0",
     "mineflayer": "^4.39.1",

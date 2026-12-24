@@ -95,3 +95,19 @@ test('stop cancels a running action', async () => {
   api.close()
   assert.equal(api.requests.length, 1)
 })
+
+test('shared messages do not restart a stopped agent', async () => {
+  const api = await fakeEndpoint([])
+  const config = parseConfig(yaml().replace('http://127.0.0.1:1/v1', api.baseURL))
+  const inbox = new Inbox()
+  const agent = new Agent({ config, inbox, complete: createLlm(config), tools: [], status: () => 'ok' })
+  agent.stop()
+  inbox.push({ source: 'shared', text: 'Miner: come mine' })
+  await agent.runTurn()
+  assert.equal(api.requests.length, 0)
+
+  inbox.push({ source: 'chat', from: 'alex', text: 'carry on' })
+  await agent.runTurn()
+  api.close()
+  assert.match(JSON.stringify(api.requests[0].messages), /\[shared\] Miner: come mine/)
+})

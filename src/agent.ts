@@ -1,8 +1,15 @@
 import type { Config } from './config.ts'
-import { formatEvent, type Inbox } from './inbox.ts'
+import { formatEvent, type AgentEvent, type Inbox } from './inbox.ts'
 import type { Complete, Message } from './llm.ts'
 import { defineTool, runTool, toSpec, type Tool } from './tools.ts'
 import { z } from 'zod'
+
+const SHARED = `
+- The other agents are your teammates. Their messages arrive as [shared] lines. Collaborate so that
+  all of your missions together get as far as possible: divide work, trade materials and help when
+  asked, even if it delays your own task for a while. Your mission and its limits still apply.
+- Use share to say what you are working on, what you found or have spare, and what you need, so work
+  is not duplicated. Answer a request with whether you will do it; send no other acknowledgements.`
 
 export function systemPrompt(config: Config): string {
   return `You are ${config.name}, a player-like agent in a Minecraft world. You act only through your tools.
@@ -19,7 +26,7 @@ How to work:
 - Check the world with tools instead of assuming; report what actually happened, including failures.
 - Players only see what you send with the say tool. Keep messages short.
 - Older conversation is discarded over time. Save plans and progress with remember.
-- When there is nothing useful to do until a player speaks, call wait_for_players.`
+- When there is nothing useful to do until a player speaks, call wait_for_players.${config.context ? SHARED : ''}`
 }
 
 /** A turn is one batch of events plus everything the model did about it. */
@@ -33,6 +40,9 @@ export class Agent {
   private turns: Message[][] = []
   private notes: string[] = []
   private paused = false
+  /** Stopped by a player or an error: shared messages wait until a player speaks. */
+  private stopped = false
+  private held: AgentEvent[] = []
   private abort = new AbortController()
   private tools: Tool[]
   private config: Config
@@ -72,6 +82,7 @@ export class Agent {
   /** Cancel the current action and stay idle until a player speaks again. */
   stop(): void {
     this.paused = true
+    this.stopped = true
     this.abort.abort(new Error('stopped'))
   }
 
@@ -89,8 +100,9 @@ export class Agent {
   }
 
   async runTurn(): Promise<void> {
-    const events = this.inbox.drain()
-    if (events.some((e) => e.source === 'chat' || e.source === 'whisper')) this.paused = false
+    let events = this.inbox.drain()
+    if (events.some((e) => e.source === 'chat' || e.source === 'whisper')) this.paused = this.stopped = false
+    events = this.admit(events)
     if (!events.length) {
       if (this.paused || !this.config.autonomy.enabled) return
       events.push({ source: 'autonomy', text: 'No new messages. Continue working on your mission.' })
@@ -129,7 +141,7 @@ export class Agent {
         if (calls.some((c) => c.function.name === 'wait_for_players')) return
 
         // Messages that arrived mid-turn are delivered before the next model call.
-        const late = this.inbox.drain()
+        const late = this.admit(this.inbox.drain())
         if (late.length) turn.push({ role: 'user', content: late.map(formatEvent).join('\n') })
       }
     } catch (error) {
@@ -137,6 +149,14 @@ export class Agent {
       console.error('[agent]', error instanceof Error ? error.message : error)
       // Avoid hammering a broken endpoint from the autonomy timer.
       this.paused = true
+      this.stopped = true
     }
+  }
+
+  private admit(events: AgentEvent[]): AgentEvent[] {
+    if (!this.stopped) return [...this.held.splice(0), ...events]
+    this.held.push(...events.filter((e) => e.source === 'shared'))
+    this.held.splice(0, this.held.length - 20)
+    return events.filter((e) => e.source !== 'shared')
   }
 }

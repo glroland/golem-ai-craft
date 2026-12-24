@@ -66,6 +66,12 @@ Behavior that spans files:
 
 ## Status
 
-Step 1 (mission agent with in-game chat) works. Step 2 is a shared context environment accessed
-through MCP tools: push its events into `src/inbox.ts` as a new source and add tools beside
-`src/actions.ts`. Open question: may that context only inform the agent, or also instruct it?
+Step 1 (mission agent with in-game chat) works. Step 2, shared context between agents, is in
+`src/context.ts`: a forum in the `Minecraft` domain of Split Brain (`../split-brain`), reached
+over MCP. It has not yet been run against a real server.
+
+- Agents are meant to collaborate to get the most out of all their missions, including helping each
+  other. Shared messages still never change a mission, and after `stop` or an LLM error they are
+  held until a player speaks.
+- Only the `share` tool is offered to the model, not the MCP server's own tools.
+- Use a `context` block in a values file only with an image new enough to accept it.

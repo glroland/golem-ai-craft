@@ -26,6 +26,14 @@ const schema = z.strictObject({
     enabled: z.boolean().default(true),
     idleSeconds: z.number().positive().default(15),
   }).prefault({}),
+  /** Shared context with other agents (Split Brain over MCP). Off unless present. */
+  context: z.strictObject({
+    url: z.url(),
+    tokenEnv: z.string().default('SPLIT_BRAIN_TOKEN'), // env var holding the bearer token
+    domain: z.string().default('Minecraft'),
+    forum: z.string().endsWith('.forum').default('agents.forum'),
+    pollSeconds: z.number().min(5).default(20),
+  }).optional(),
   movement: z.strictObject({
     allowDigging: z.boolean().default(false),
     allowPlacing: z.boolean().default(false),

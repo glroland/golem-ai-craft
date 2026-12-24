@@ -1,9 +1,8 @@
 /**
- * Everything that can prompt the agent goes through here. Step 2 (the MCP shared
- * context) only needs to push events with a new source.
+ * Everything that can prompt the agent goes through here.
  */
 export interface AgentEvent {
-  source: 'chat' | 'whisper' | 'game' | 'autonomy'
+  source: 'chat' | 'whisper' | 'game' | 'autonomy' | 'shared'
   from?: string
   text: string
 }
