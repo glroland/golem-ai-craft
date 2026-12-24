@@ -1,6 +1,8 @@
 AGENT  ?= scout
 ENV    ?= ocp
 SERVER ?= evolved.home.glroland.com:25565
+TO     ?= local
+AGENTS ?= golem-dev
 MISSION = missions/$(AGENT).yaml
 # Logs and temporary files from local dev and test runs.
 TARGET = $(CURDIR)/target
@@ -8,7 +10,7 @@ TMP    = $(TARGET)/tmp
 LOGS   = $(TARGET)/logs
 
 .DEFAULT_GOAL := help
-.PHONY: help install run ping new test typecheck check clean image up logs down chart deploy-k3s
+.PHONY: help install run ping new test typecheck check clean secret image up logs down chart deploy-k3s
 
 help: ## Show this help
 	@grep -E '^[a-z0-9-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  make %-10s %s\n", $$1, $$2}'
@@ -47,6 +49,9 @@ typecheck: $(TMP) node_modules ## Type check
 	@npm run --silent typecheck
 
 check: typecheck test ## Type check and test
+
+secret: ## Set up Split Brain agent secrets (TO=local|ocp|k3s AGENTS="golem-dev")
+	@deploy/split-brain-secret.sh $(TO) $(AGENTS)
 
 image: ## Build the container image
 	@deploy/run.sh build

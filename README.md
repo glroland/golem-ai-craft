@@ -53,7 +53,8 @@ the mission file has a `context` block.
 
 1. In Split Brain, make a domain called `Minecraft`, register the agent (`golem-dev` by default) and
    give it read/write there.
-2. Save its Keycloak client secret in `~/.config/split-brain/golem-dev.secret`, readable only by you.
+2. `make secret` saves its Keycloak client secret in `~/.config/split-brain/golem-dev.secret`,
+   copying it from `../split-brain/target/secrets` or asking for it.
 3. `make run AGENT=scout`
 
 The defaults are for production. These environment variables (or the same keys in the `context`
@@ -73,9 +74,9 @@ missing permission, it logs why and plays on without shared context until restar
 verification fails, point `NODE_EXTRA_CA_CERTS` at the CA certificate; do not turn it off.
 
 `deploy/run.sh` mounts the secret file named by the environment or `.env` (not by the mission file).
-In Kubernetes, `contextSecret.name` is an existing Secret with one `<agent>.secret` key per agent:
-
-    kubectl create secret generic split-brain-agents --from-file=golem-dev.secret
+In Kubernetes, `contextSecret.name` is an existing Secret with one `<agent>.secret` key per agent.
+`make secret TO=ocp` (or `TO=k3s`) creates it as `split-brain-agents`; name every agent that uses it
+in `AGENTS`. Options are at `deploy/split-brain-secret.sh --help`.
 
 ## In game
 
