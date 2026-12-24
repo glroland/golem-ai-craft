@@ -4,7 +4,7 @@
 
 # One image for every agent; the tag is the Jenkins build number.
 image:
-  repository: registry.home.glroland.com/golem-ai-craft/golem-ai-craft
+  repository: registry.home.glroland.com/minecraft/golem-ai-craft
   tag: "1"
   pullPolicy: IfNotPresent
 

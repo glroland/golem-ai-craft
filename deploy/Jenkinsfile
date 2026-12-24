@@ -44,10 +44,10 @@ pipeline
                docker.withRegistry('https://registry.home.glroland.com/', 'quay')
                {
                   sh 'docker load -i golem-ai-craft-dockerimage.tar'
-                  sh 'docker tag golem-ai-craft:$BUILD_NUMBER registry.home.glroland.com/golem-ai-craft/golem-ai-craft:$BUILD_NUMBER'
+                  sh 'docker tag golem-ai-craft:$BUILD_NUMBER registry.home.glroland.com/minecraft/golem-ai-craft:$BUILD_NUMBER'
                   sh 'docker rmi golem-ai-craft:$BUILD_NUMBER'
-                  sh 'docker push registry.home.glroland.com/golem-ai-craft/golem-ai-craft:$BUILD_NUMBER'
-                  sh 'docker rmi registry.home.glroland.com/golem-ai-craft/golem-ai-craft:$BUILD_NUMBER'
+                  sh 'docker push registry.home.glroland.com/minecraft/golem-ai-craft:$BUILD_NUMBER'
+                  sh 'docker rmi registry.home.glroland.com/minecraft/golem-ai-craft:$BUILD_NUMBER'
                }
             }
          }
