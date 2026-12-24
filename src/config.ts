@@ -18,6 +18,16 @@ const start = z.strictObject({
   ).default({}),
 })
 
+/** Tool calls run by code, without the model, when there is no one to work for. */
+const idle = z.strictObject({
+  /** away: nobody in "watch" is online. waiting: the model called wait_for_players. */
+  when: z.array(z.enum(['away', 'waiting'])).min(1).default(['away', 'waiting']),
+  watch: z.array(z.string()).optional(), // default: chat.operators, or anyone if that is empty
+  everySeconds: z.number().min(5).default(30),
+  checkInMinutes: z.number().positive().optional(), // a model turn now and then while away
+  tasks: z.array(z.strictObject({ tool: z.string(), args: z.record(z.string(), z.unknown()).default({}) })).min(1),
+})
+
 const fields = z.strictObject({
   name: z.string().regex(/^\w{3,16}$/, 'must be a valid Minecraft username'),
   mission: z.string().trim().min(1),
@@ -49,6 +59,7 @@ const fields = z.strictObject({
     port: z.number().int().default(25575),
     passwordEnv: z.string().default('RCON_PASSWORD'),
   }).prefault({}),
+  idle: idle.optional(),
   autonomy: z.strictObject({
     enabled: z.boolean().default(true),
     idleSeconds: z.number().positive().default(15),

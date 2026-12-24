@@ -60,12 +60,29 @@ export class Agent {
   private inbox: Inbox
   private complete: Complete
   private status: () => string
+  private online: () => string[]
+  private busy: () => boolean
+  private nextTask = 0
+  private idleLog: string[] = []
+  private lastCheckIn = Date.now()
 
-  constructor(deps: { config: Config; inbox: Inbox; complete: Complete; tools: Tool[]; status: () => string }) {
+  constructor(deps: {
+    config: Config
+    inbox: Inbox
+    complete: Complete
+    tools: Tool[]
+    status: () => string
+    /** Other players online. */
+    online?: () => string[]
+    /** A background action, such as following a player, is under way. */
+    busy?: () => boolean
+  }) {
     this.config = deps.config
     this.inbox = deps.inbox
     this.complete = deps.complete
     this.status = deps.status
+    this.online = deps.online ?? (() => [])
+    this.busy = deps.busy ?? (() => false)
     this.tools = [
       ...deps.tools,
       defineTool({
@@ -88,6 +105,13 @@ export class Agent {
         },
       }),
     ]
+    // A mistake in an idle task should show at startup, not the first time nobody is around.
+    for (const { tool, args } of this.config.idle?.tasks ?? []) {
+      const found = this.tools.find((t) => t.name === tool)
+      if (!found) throw new Error(`idle task: unknown tool "${tool}"`)
+      const parsed = found.input.safeParse(args)
+      if (!parsed.success) throw new Error(`idle task ${tool}: ${z.prettifyError(parsed.error)}`)
+    }
   }
 
   /** Cancel the current action and stay idle until a player speaks again. */
@@ -104,7 +128,12 @@ export class Agent {
     })
     while (!signal.aborted) {
       const { idleSeconds } = this.config.autonomy
-      await this.inbox.wait(this.autonomous() && !this.paused ? idleSeconds * 1000 : undefined)
+      // With idle tasks the timer always runs, so that a player leaving is noticed.
+      const { idle } = this.config
+      const seconds = this.idling() ? idle!.everySeconds
+        : this.autonomous() && !this.paused ? idleSeconds
+        : idle?.everySeconds
+      await this.inbox.wait(seconds === undefined ? undefined : seconds * 1000)
       if (signal.aborted) return
       await this.runTurn()
     }
@@ -115,7 +144,10 @@ export class Agent {
     if (events.some((e) => e.source === 'chat' || e.source === 'whisper')) this.paused = this.stopped = false
     events = this.admit(events)
     if (!events.length) {
-      if (this.paused || !this.autonomous()) return
+      if (this.idling()) {
+        if (!this.checkInDue()) return this.runIdleTask()
+        this.lastCheckIn = Date.now()
+      } else if (this.paused || !this.autonomous()) return
       const explore = this.config.behavior === 'wanderer' ? ' If there is nothing to do, explore somewhere new.' : ''
       events.push({ source: 'autonomy', text: `No new messages. Continue working on your mission.${explore}` })
     }
@@ -133,7 +165,12 @@ export class Agent {
           { role: 'system', content: systemPrompt(this.config) },
           ...this.turns.flat(),
           // Current state goes last and is never stored, so it can't go stale in history.
-          { role: 'user', content: `[status] ${this.status()}\n[notes] ${this.notes.join(' | ') || 'none'}` },
+          {
+            role: 'user',
+            content: `[status] ${this.status()}\n[notes] ${this.notes.join(' | ') || 'none'}${
+              this.idleLog.length ? `\n[done while idle] ${this.idleLog.join(' | ')}` : ''
+            }`,
+          },
         ]
         const reply = await this.complete(messages, specs, signal)
         const calls = (reply.tool_calls ?? []).filter((c) => c.type === 'function')
@@ -162,6 +199,46 @@ export class Agent {
       // Avoid hammering a broken endpoint from the autonomy timer.
       this.paused = true
       this.stopped = true
+    }
+  }
+
+  /** Whether idle tasks apply right now. Never after "stop" or an error. */
+  private idling(): boolean {
+    const { idle } = this.config
+    if (!idle || this.stopped) return false
+    return (idle.when.includes('waiting') && this.paused) || (idle.when.includes('away') && this.away())
+  }
+
+  private away(): boolean {
+    const watch = this.config.idle?.watch ?? this.config.chat.operators
+    return !this.online().some((name) => !watch.length || watch.includes(name))
+  }
+
+  private checkInDue(): boolean {
+    const minutes = this.config.idle?.checkInMinutes
+    // Not once the model has said it is waiting: there is nothing left for it to decide.
+    return !!minutes && !this.paused && this.autonomous() && Date.now() - this.lastCheckIn >= minutes * 60_000
+  }
+
+  /** Run the next idle task. A player speaking cuts it short. */
+  private async runIdleTask(): Promise<void> {
+    if (this.busy()) return
+    const { tasks } = this.config.idle!
+    const { tool, args } = tasks[this.nextTask++ % tasks.length]!
+    this.abort = new AbortController()
+    const { signal } = this.abort
+    this.inbox.onPush = (e) => {
+      if (e.source === 'chat' || e.source === 'whisper') this.abort.abort(new Error('a player spoke'))
+    }
+    try {
+      const json = JSON.stringify(args)
+      const result = await runTool(this.tools, tool, json, signal, this.config.limits.actionTimeoutSeconds * 1000)
+      if (signal.aborted) return
+      console.log(`[idle] ${tool} ${json} -> ${result}`)
+      this.idleLog.push(`${tool}: ${result.slice(0, 150)}`)
+      if (this.idleLog.length > 5) this.idleLog.shift()
+    } finally {
+      this.inbox.onPush = undefined
     }
   }
 

@@ -28,6 +28,10 @@ config:
   # start:
   #   position: { x: 0, y: 64, z: 0 }
   #   equipment: { stone_axe: 1, bread: 16 }
+  # Work done without the model while you are away, usually set per agent. See README.md.
+  # idle:
+  #   tasks:
+  #     - { tool: collect_blocks, args: { block: log, count: 8 } }
   autonomy:
     enabled: true
     idleSeconds: 15

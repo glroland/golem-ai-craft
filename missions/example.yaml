@@ -45,6 +45,18 @@ behavior: active         # "passive" waits to be asked; "wanderer" also keeps ex
 #   port: 25575                       # host defaults to server.host
 #   passwordEnv: RCON_PASSWORD
 
+# Uncomment to have the agent do set chores, without calling the model, while nobody is around.
+# Tasks are the agent's own tools, run one at a time in this order, over and over.
+# idle:
+#   when: [away, waiting]    # away: no one in "watch" is online; waiting: nothing left to ask of it
+#   # watch: [YourHandle]    # default: chat.operators, or anyone online if that is empty
+#   everySeconds: 30
+#   # checkInMinutes: 30     # while away, one model turn now and then to push the mission along
+#   tasks:
+#     - { tool: collect_blocks, args: { block: log, count: 8 } }
+#     - { tool: go_to, args: { x: 0, y: 64, z: 0 } }
+#     - { tool: deposit_in_chest, args: { item: oak_log, count: 64 } }
+
 chat:
   operators: []          # who may instruct the agent ([] = anyone) and teleport (needs RCON; [] = nobody)
   respondTo: all         # "all" public chat, or "mention" (name in message). Whispers always count.

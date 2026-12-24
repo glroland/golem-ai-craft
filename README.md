@@ -90,6 +90,18 @@ the agent needs that password: `RCON_PASSWORD` in `.env`, or an existing Secret 
 unencrypted, so keep the port off the internet. The model has no access to it. Without the
 password the agent starts anyway, where it is and with what it has.
 
+## Idle tasks
+
+`idle.tasks` is a list of tool calls (`{ tool, args }`) that the agent runs itself, one every
+`everySeconds` and in order, without calling the model. They run while nobody in `watch` is online
+(`away`) or after the model has called `wait_for_players` (`waiting`). `watch` defaults to
+`chat.operators`; if both are empty any player counts, other agents included, so list yourself.
+
+A chat or whisper cuts the current task short. `stop` ends idle tasks until you speak again, and
+they do not run while the agent is following someone. Set `checkInMinutes` to let the model take a
+turn now and then while you are away. Messages from other agents and game events such as a death
+still call the model. A misspelled tool or argument stops the agent at startup.
+
 ## Behavior notes
 
 - The mission is loaded once, frozen, and sent as the system prompt on every request. Players cannot

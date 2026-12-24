@@ -44,6 +44,8 @@ Behavior that spans files:
   Any queued event still runs a turn, but only `chat` and `whisper` clear the pause.
 - **Area** (`src/area.ts`) is enforced twice: pathfinder exclusions for walking, and checks in each
   tool. A new tool that acts on a position must check it too.
+- **Idle tasks** (`idle` in the mission) are tool calls `Agent` runs without the model, while no
+  watched player is online or the model is waiting. `stop` and LLM errors disable them too.
 - Chat output goes through `toChatLines`, which strips leading `/` so the model cannot run server
   commands.
 

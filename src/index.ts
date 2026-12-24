@@ -134,7 +134,12 @@ bot.once('spawn', async () => {
   await applyStart(bot)
   if (shutdown.signal.aborted) return
   const tools = [...minecraftTools(bot, config.movement, config.area), ...(shared?.tools() ?? [])]
-  agent = new Agent({ config, inbox, complete, tools, status: () => status(bot) })
+  agent = new Agent({
+    config, inbox, complete, tools,
+    status: () => status(bot),
+    online: () => Object.keys(bot.players).filter((n) => n !== bot.username),
+    busy: () => bot.pathfinder.goal !== null,
+  })
   inbox.push({ source: 'game', text: 'You just joined the world.' })
   void agent.run(shutdown.signal)
   void shared?.run(inbox, shutdown.signal)

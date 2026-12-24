@@ -10,9 +10,12 @@ export interface AgentEvent {
 export class Inbox {
   private queue: AgentEvent[] = []
   private wake?: () => void
+  /** Told about each event as it arrives, to interrupt work that is under way. */
+  onPush?: ((event: AgentEvent) => void) | undefined
 
   push(event: AgentEvent): void {
     this.queue.push(event)
+    this.onPush?.(event)
     this.wake?.()
   }
 
