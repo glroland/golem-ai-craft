@@ -1,0 +1,14 @@
+{{- range $key, $agent := .Values.agents }}
+{{- $ctx := dict "root" $ "release" $.Release.Name "key" $key "agent" $agent }}
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ include "agent.fullname" $ctx }}
+  labels:
+    {{- include "agent.selector" $ctx | nindent 4 }}
+    app.kubernetes.io/managed-by: {{ $.Release.Service }}
+data:
+  mission.yaml: |
+    {{- include "agent.missionFile" $ctx | nindent 4 }}
+{{- end }}

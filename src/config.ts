@@ -1,0 +1,55 @@
+import { readFileSync } from 'node:fs'
+import { parse } from 'yaml'
+import { z } from 'zod'
+
+const schema = z.strictObject({
+  name: z.string().regex(/^\w{3,16}$/, 'must be a valid Minecraft username'),
+  mission: z.string().trim().min(1),
+  server: z.strictObject({
+    host: z.string().default('localhost'),
+    port: z.number().int().default(25565),
+    version: z.string().optional(),
+    auth: z.enum(['offline', 'microsoft']).default('offline'),
+  }).prefault({}),
+  llm: z.strictObject({
+    baseURL: z.url(),
+    model: z.string().refine((m) => m !== 'CHANGE_ME', 'set llm.model to a real model id'),
+    apiKeyEnv: z.string().optional(), // no key is sent unless named
+    temperature: z.number().optional(),
+    extraBody: z.record(z.string(), z.unknown()).default({}),
+  }),
+  chat: z.strictObject({
+    operators: z.array(z.string()).default([]),
+    respondTo: z.enum(['all', 'mention']).default('all'),
+  }).prefault({}),
+  autonomy: z.strictObject({
+    enabled: z.boolean().default(true),
+    idleSeconds: z.number().positive().default(15),
+  }).prefault({}),
+  movement: z.strictObject({
+    allowDigging: z.boolean().default(false),
+    allowPlacing: z.boolean().default(false),
+  }).prefault({}),
+  limits: z.strictObject({
+    maxStepsPerTurn: z.number().int().positive().default(12),
+    historyChars: z.number().int().positive().default(60_000),
+    actionTimeoutSeconds: z.number().positive().default(90),
+  }).prefault({}),
+})
+
+export type Config = z.infer<typeof schema>
+
+function deepFreeze<T>(value: T): T {
+  if (value && typeof value === 'object') {
+    Object.values(value).forEach(deepFreeze)
+    Object.freeze(value)
+  }
+  return value
+}
+
+/** Parse once at startup. The result is frozen: the mission cannot change while the agent runs. */
+export function parseConfig(source: string): Config {
+  return deepFreeze(schema.parse(parse(source)))
+}
+
+export const loadConfig = (path: string): Config => parseConfig(readFileSync(path, 'utf8'))

@@ -1,0 +1,15 @@
+# Dependencies
+node_modules/
+
+# Secrets
+.env
+.env.*
+!.env.example
+kubeconfig
+
+# Build output and logs
+*-dockerimage.tar
+*.log
+
+# Local clutter
+.DS_Store

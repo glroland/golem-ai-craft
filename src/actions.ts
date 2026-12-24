@@ -1,0 +1,341 @@
+import { setTimeout as sleep } from 'node:timers/promises'
+import type { Bot } from 'mineflayer'
+import pathfinderPkg from 'mineflayer-pathfinder'
+import { Vec3 } from 'vec3'
+import { z } from 'zod'
+import { toChatLines } from './chat.ts'
+import type { Config } from './config.ts'
+import { defineTool, type Tool } from './tools.ts'
+
+const { goals, Movements } = pathfinderPkg
+
+const coord = z.object({ x: z.number(), y: z.number(), z: z.number() })
+const at = (p: Vec3) => `(${Math.floor(p.x)}, ${Math.floor(p.y)}, ${Math.floor(p.z)})`
+const count = z.number().int().min(1).max(64).default(1)
+
+/** Tools bound to one bot connection. Call after spawn. */
+export function minecraftTools(bot: Bot, movement: Config['movement']): Tool[] {
+  const movements = new Movements(bot)
+  // Parkour jumps are planned that the bot cannot make, leaving it stuck in place.
+  movements.allowParkour = false
+  // Off by default so that walking never tears up or litters what players built.
+  movements.canDig = movement.allowDigging
+  if (!movement.allowPlacing) {
+    movements.scafoldingBlocks = []
+    movements.allow1by1towers = false
+  }
+  bot.pathfinder.setMovements(movements)
+  bot.pathfinder.thinkTimeout = 10_000
+
+  const itemId = (name: string) => {
+    const item = bot.registry.itemsByName[name]
+    if (!item) throw new Error(`unknown item "${name}" (use ids like oak_log)`)
+    return item.id
+  }
+  /** Exact id, or a family such as "log" matching every *_log. */
+  const blockIds = (name: string) => {
+    const exact = bot.registry.blocksByName[name]
+    if (exact) return [exact.id]
+    const family = bot.registry.blocksArray.filter((b) => b.name.endsWith(`_${name}`)).map((b) => b.id)
+    if (!family.length) throw new Error(`unknown block "${name}" (use ids like oak_log)`)
+    return family
+  }
+  const inInventory = (name: string) => {
+    const item = bot.inventory.items().find((i) => i.name === name)
+    if (!item) throw new Error(`no ${name} in inventory`)
+    return item
+  }
+  const player = (username: string) => {
+    const entity = bot.players[username]?.entity
+    if (!entity) throw new Error(`cannot see ${username} (offline or too far away)`)
+    return entity
+  }
+
+  async function walk(goal: InstanceType<typeof goals.Goal>, signal: AbortSignal) {
+    const cancel = () => bot.pathfinder.setGoal(null)
+    signal.addEventListener('abort', cancel, { once: true })
+    let last = bot.entity.position.clone()
+    let stuck = false
+    const watchdog = setInterval(() => {
+      if (!bot.targetDigBlock && bot.entity.position.distanceTo(last) < 1) {
+        stuck = true
+        cancel()
+      }
+      last = bot.entity.position.clone()
+    }, 8000)
+    try {
+      await bot.pathfinder.goto(goal)
+    } catch (error) {
+      signal.throwIfAborted()
+      if (stuck) throw new Error(`got stuck at ${at(bot.entity.position)}; try another route or target`)
+      throw error
+    } finally {
+      clearInterval(watchdog)
+      signal.removeEventListener('abort', cancel)
+    }
+    signal.throwIfAborted()
+    // goto() also resolves when there is no path at all, so check where we ended up.
+    const here = bot.entity.position.floored()
+    const arrived = [here, here.offset(0, 1, 0)].some((p) => goal.isEnd(p as unknown as Parameters<typeof goal.isEnd>[0]))
+    if (!arrived) throw new Error(`no walkable path from ${at(here)}`)
+  }
+
+  /** Walk onto the item that fell from a mined block. */
+  async function pickUpDrop(mined: Vec3, signal: AbortSignal) {
+    await sleep(500, undefined, { signal })
+    const drop = bot.nearestEntity((e) => e.name === 'item' && e.position.distanceTo(mined) < 5)
+    if (!drop) return
+    // An unreachable drop is not fatal; the caller reports it.
+    await walk(new goals.GoalBlock(drop.position.x, drop.position.y, drop.position.z), signal)
+      .catch(() => signal.throwIfAborted())
+    await sleep(600, undefined, { signal })
+  }
+
+  return [
+    defineTool({
+      name: 'say',
+      description: 'Send a chat message. Set "to" to whisper one player.',
+      input: z.object({ message: z.string(), to: z.string().regex(/^\w{1,16}$/).optional() }),
+      run: ({ message, to }) => {
+        for (const line of toChatLines(message)) to ? bot.whisper(to, line) : bot.chat(line)
+        return 'Sent.'
+      },
+    }),
+    defineTool({
+      name: 'look_around',
+      description: 'List nearby players, mobs, dropped items and common block types.',
+      input: z.object({ radius: z.number().int().min(4).max(48).default(16) }),
+      run: ({ radius }) => {
+        const me = bot.entity.position
+        const entities = Object.values(bot.entities)
+          .filter((e) => e !== bot.entity && e.position.distanceTo(me) <= radius)
+          .sort((a, b) => a.position.distanceTo(me) - b.position.distanceTo(me))
+          .slice(0, 20)
+          .map((e) => `${e.username ?? e.name} ${at(e.position)}`)
+        const blocks = new Map<string, number>()
+        for (const p of bot.findBlocks({ matching: (b) => b.name !== 'air', maxDistance: Math.min(radius, 16), count: 2000 })) {
+          const name = bot.blockAt(p)?.name ?? 'unknown'
+          blocks.set(name, (blocks.get(name) ?? 0) + 1)
+        }
+        const top = [...blocks].sort((a, b) => b[1] - a[1]).slice(0, 20).map(([n, c]) => `${n}×${c}`)
+        return `Entities: ${entities.join(', ') || 'none'}\nClosest blocks: ${top.join(', ')}`
+      },
+    }),
+    defineTool({
+      name: 'find_blocks',
+      description: 'Find positions of the nearest blocks of one type.',
+      input: z.object({ block: z.string(), count, maxDistance: z.number().int().min(4).max(128).default(48) }),
+      run: ({ block, count, maxDistance }) => {
+        const found = bot.findBlocks({ matching: blockIds(block), count, maxDistance })
+        return found.length ? found.map((p) => `${bot.blockAt(p)?.name} ${at(p)}`).join(', ') : `No ${block} within ${maxDistance} blocks.`
+      },
+    }),
+    defineTool({
+      name: 'inventory',
+      description: 'List carried items.',
+      input: z.object({}),
+      run: () => bot.inventory.items().map((i) => `${i.name}×${i.count}`).join(', ') || 'empty',
+    }),
+    defineTool({
+      name: 'go_to',
+      description: 'Walk to coordinates.',
+      input: coord.extend({ range: z.number().min(0).max(16).default(1) }),
+      run: async ({ x, y, z, range }, signal) => {
+        await walk(new goals.GoalNear(x, y, z, range), signal)
+        return `Arrived at ${at(bot.entity.position)}.`
+      },
+    }),
+    defineTool({
+      name: 'go_to_player',
+      description: 'Walk to a player.',
+      input: z.object({ username: z.string() }),
+      run: async ({ username }, signal) => {
+        const p = player(username).position
+        await walk(new goals.GoalNear(p.x, p.y, p.z, 2), signal)
+        return `Reached ${username}.`
+      },
+    }),
+    defineTool({
+      name: 'follow_player',
+      description: 'Keep following a player in the background until stop_moving or another movement.',
+      input: z.object({ username: z.string() }),
+      run: ({ username }) => {
+        bot.pathfinder.setGoal(new goals.GoalFollow(player(username), 3), true)
+        return `Following ${username}.`
+      },
+    }),
+    defineTool({
+      name: 'stop_moving',
+      description: 'Stop walking or following.',
+      input: z.object({}),
+      run: () => {
+        bot.pathfinder.setGoal(null)
+        return 'Stopped.'
+      },
+    }),
+    defineTool({
+      name: 'collect_blocks',
+      description: 'Mine the nearest blocks of a type and pick up the drops.',
+      input: z.object({ block: z.string(), count }),
+      run: async ({ block, count }, signal) => {
+        const ids = blockIds(block)
+        const unreachable = new Set<string>()
+        let mined = 0
+        let failures = 0
+        let pickups = 0
+        const onCollect = (collector: { username?: string }) => {
+          if (collector.username === bot.username) pickups++
+        }
+        bot.on('playerCollect', onCollect)
+        try {
+          while (mined < count && failures < 5) {
+            const p = bot.findBlocks({ matching: ids, maxDistance: 48, count: 64 })
+              .find((c) => !unreachable.has(c.toString()))
+            if (!p) break
+            try {
+              await walk(new goals.GoalLookAtBlock(p, bot.world), signal)
+            } catch {
+              signal.throwIfAborted()
+              unreachable.add(p.toString())
+              failures++
+              continue
+            }
+            const target = bot.blockAt(p)!
+            const tool = bot.pathfinder.bestHarvestTool(target)
+            if (tool) await bot.equip(tool, 'hand')
+            if (!bot.canDigBlock(target)) throw new Error(`cannot dig ${block} at ${at(p)}`)
+            const cancel = () => bot.stopDigging()
+            signal.addEventListener('abort', cancel, { once: true })
+            try {
+              await bot.dig(target)
+            } finally {
+              signal.removeEventListener('abort', cancel)
+            }
+            signal.throwIfAborted()
+            mined++
+            await pickUpDrop(p, signal)
+          }
+        } catch (error) {
+          throw new Error(`mined ${mined}/${count} ${block}, then: ${(error as Error).message}`)
+        } finally {
+          bot.off('playerCollect', onCollect)
+        }
+        const missed = pickups < mined ? ' Some drops were not picked up; check inventory.' : ''
+        const skipped = failures ? ` (${failures} were out of reach)` : ''
+        return `Mined ${mined}/${count} ${block}${skipped}.${missed}`
+      },
+    }),
+    defineTool({
+      name: 'craft',
+      description: 'Craft an item. Uses a crafting table within 32 blocks when the recipe needs one.',
+      input: z.object({ item: z.string(), times: count }),
+      run: async ({ item, times }, signal) => {
+        const id = itemId(item)
+        const table = bot.findBlock({ matching: blockIds('crafting_table'), maxDistance: 32 })
+        let recipe = bot.recipesFor(id, null, times, null)[0]
+        let useTable: typeof table | undefined
+        if (!recipe && table) {
+          recipe = bot.recipesFor(id, null, times, table)[0]
+          if (recipe) {
+            useTable = table
+            const p = table.position
+            await walk(new goals.GoalNear(p.x, p.y, p.z, 2), signal)
+          }
+        }
+        if (!recipe) {
+          throw new Error(`cannot craft ${item}: missing ingredients${table ? '' : ' or a nearby crafting_table'}`)
+        }
+        await bot.craft(recipe, times, useTable ?? undefined)
+        return `Crafted ${item} (${times}×).`
+      },
+    }),
+    defineTool({
+      name: 'place_block',
+      description: 'Place a carried block at coordinates. The spot must be empty and touch a solid block.',
+      input: coord.extend({ block: z.string() }),
+      run: async ({ block, x, y, z }, signal) => {
+        const target = new Vec3(x, y, z).floored()
+        const current = bot.blockAt(target)
+        if (!current || current.boundingBox !== 'empty') throw new Error(`${at(target)} is not empty`)
+        const faces = [[0, -1, 0], [1, 0, 0], [-1, 0, 0], [0, 0, 1], [0, 0, -1], [0, 1, 0]]
+          .map(([a, b, c]) => new Vec3(a!, b!, c!))
+        const face = faces.find((f) => bot.blockAt(target.plus(f))?.boundingBox === 'block')
+        if (!face) throw new Error('no solid neighbor to place against')
+        await walk(new goals.GoalPlaceBlock(target, bot.world, { range: 4 } as ConstructorParameters<typeof goals.GoalPlaceBlock>[2]), signal)
+        await bot.equip(inInventory(block), 'hand')
+        await bot.placeBlock(bot.blockAt(target.plus(face))!, face.scaled(-1))
+        return `Placed ${block} at ${at(target)}.`
+      },
+    }),
+    defineTool({
+      name: 'equip',
+      description: 'Hold or wear a carried item.',
+      input: z.object({ item: z.string(), slot: z.enum(['hand', 'head', 'torso', 'legs', 'feet', 'off-hand']).default('hand') }),
+      run: async ({ item, slot }) => {
+        await bot.equip(inInventory(item), slot)
+        return `Equipped ${item}.`
+      },
+    }),
+    defineTool({
+      name: 'eat',
+      description: 'Eat a carried food item.',
+      input: z.object({ item: z.string() }),
+      run: async ({ item }) => {
+        await bot.equip(inInventory(item), 'hand')
+        await bot.consume()
+        return `Ate ${item}. Food is now ${bot.food}/20.`
+      },
+    }),
+    defineTool({
+      name: 'give_item',
+      description: 'Walk to a player and toss them items.',
+      input: z.object({ username: z.string(), item: z.string(), count }),
+      run: async ({ username, item, count }, signal) => {
+        const stack = inInventory(item)
+        const p = player(username).position
+        await walk(new goals.GoalNear(p.x, p.y, p.z, 2), signal)
+        // Aim at their feet: a level throw sails over their head.
+        await bot.lookAt(player(username).position, true)
+        const n = Math.min(count, bot.inventory.count(stack.type, null))
+        let received = false
+        const onCollect = (collector: { username?: string }) => {
+          if (collector.username === username) received = true
+        }
+        bot.on('playerCollect', onCollect)
+        try {
+          await bot.toss(stack.type, null, n)
+          for (let i = 0; i < 16 && !received; i++) await sleep(250, undefined, { signal })
+        } finally {
+          bot.off('playerCollect', onCollect)
+        }
+        return received
+          ? `Gave ${n} ${item} to ${username}.`
+          : `Tossed ${n} ${item} toward ${username}, but did not see them pick it up.`
+      },
+    }),
+    defineTool({
+      name: 'attack_mob',
+      description: 'Fight the nearest mob of a type (not players) until it is gone.',
+      input: z.object({ mob: z.string() }),
+      run: async ({ mob }, signal) => {
+        const target = bot.nearestEntity((e) => e.type !== 'player' && e.name === mob)
+        if (!target || target.position.distanceTo(bot.entity.position) > 24) throw new Error(`no ${mob} nearby`)
+        bot.pathfinder.setGoal(new goals.GoalFollow(target, 2), true)
+        try {
+          while (bot.entities[target.id]) {
+            signal.throwIfAborted()
+            if (bot.health <= 6) return `Retreating: health is ${bot.health}.`
+            if (target.position.distanceTo(bot.entity.position) <= 3) {
+              await bot.lookAt(target.position.offset(0, (target.height ?? 1) * 0.8, 0), true)
+              bot.attack(target)
+            }
+            await sleep(650, undefined, { signal })
+          }
+          return `The ${mob} is gone.`
+        } finally {
+          bot.pathfinder.setGoal(null)
+        }
+      },
+    }),
+  ]
+}

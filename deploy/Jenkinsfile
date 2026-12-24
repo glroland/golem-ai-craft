@@ -1,0 +1,56 @@
+pipeline
+{
+   agent any
+
+   options
+   {
+      disableConcurrentBuilds()
+      buildDiscarder(logRotator(numToKeepStr: '3'))
+   }
+
+   stages
+   {
+      stage('Prepare')
+      {
+         steps
+         {
+            sh '''
+                    echo "PATH = ${PATH}"
+                '''
+
+            // Uses the repository and branch configured on the Jenkins job.
+            checkout scm
+         }
+      }
+
+      stage('Create Container Image for agent')
+      {
+         steps
+         {
+            // The build context is the project root; only package files and src are copied in.
+            sh 'docker build --no-cache . --file deploy/Containerfile --tag golem-ai-craft:$BUILD_NUMBER'
+            sh 'docker save golem-ai-craft:$BUILD_NUMBER > golem-ai-craft-dockerimage.tar'
+            step(followSymlinks: false, artifacts: 'golem-ai-craft-dockerimage.tar', $class: 'ArtifactArchiver')
+            sh 'docker rmi golem-ai-craft:$BUILD_NUMBER'
+         }
+      }
+
+      stage('Reload then push images to quay')
+      {
+         steps
+         {
+            script
+            {
+               docker.withRegistry('https://registry.home.glroland.com/', 'quay')
+               {
+                  sh 'docker load -i golem-ai-craft-dockerimage.tar'
+                  sh 'docker tag golem-ai-craft:$BUILD_NUMBER registry.home.glroland.com/golem-ai-craft/golem-ai-craft:$BUILD_NUMBER'
+                  sh 'docker rmi golem-ai-craft:$BUILD_NUMBER'
+                  sh 'docker push registry.home.glroland.com/golem-ai-craft/golem-ai-craft:$BUILD_NUMBER'
+                  sh 'docker rmi registry.home.glroland.com/golem-ai-craft/golem-ai-craft:$BUILD_NUMBER'
+               }
+            }
+         }
+      }
+   }
+}

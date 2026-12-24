@@ -1,0 +1,75 @@
+# Golem AI Craft
+
+A mineflayer bot driven by an LLM (any OpenAI-compatible API) that works on a fixed mission and
+takes requests through in-game chat.
+
+## Run
+
+Needs Node 22 or later and a Minecraft Java server.
+
+    make install
+    make new AGENT=scout       # skip if missions/scout.yaml exists, then edit it
+    make ping SERVER=host:25565  # check the server version (mineflayer 4.39.1: up to 26.1)
+    make run AGENT=scout
+
+If your LLM endpoint needs a key, copy `.env.example` to `.env`, add it, and name the variable in
+`llm.apiKeyEnv`. Run `make` to list all targets.
+
+## Container
+
+    make up AGENT=scout      # build the image and start the agent in the background
+    make logs AGENT=scout
+    make down AGENT=scout
+
+`deploy/run.sh` does the work and uses Podman, or Docker. On macOS Podman needs a machine first:
+`podman machine init && podman machine start`. The mission file is mounted read-only and `.env`
+is passed in if present. Use a server hostname the container can resolve (a full domain name).
+The agent's notes and history are lost on restart.
+
+## Kubernetes
+
+The chart in `deploy/helm/golem-ai-craft` runs one Deployment per entry under `agents:` in
+`values-ocp.yaml` or `values-k3s.yaml`. Missions live there; there is one image for all agents.
+
+1. Run the Jenkins job (`deploy/Jenkinsfile`) and set `image.tag` to its build number.
+2. Edit `agents:`, then `make chart ENV=ocp` to check the result.
+3. Commit, push, set `repoURL` in the Argo app, and `oc apply -f deploy/argo-app.yaml`
+   (k3s: `kubectl apply -f deploy/argo-app-k3s.yaml`).
+
+For the `evolved` k3s node, which cannot reach the registry, `make deploy-k3s` loads the image
+from Jenkins over SSH and then runs Helm (options are at the top of `deploy/deploy-k3s.sh`). Use
+it instead of the k3s Argo app, not together with it.
+
+Changing a mission restarts that agent. Set `enabled: false` to stop one; a manual scale is undone by Argo CD.
+
+## In game
+
+Talk in chat or `/msg Scout ...`. Saying `stop` (or `Scout stop`) cancels the current action
+immediately and pauses autonomy until you speak again.
+
+## Behavior notes
+
+- The mission is loaded once, frozen, and sent as the system prompt on every request. Players cannot
+  edit it, but a model can still be argued into bending it; code-level limits are the hard ones.
+- `chat.operators` restricts who is heard. In offline mode usernames are not verified.
+- With `autonomy.enabled`, the agent calls the LLM every `idleSeconds` while idle. That costs money on
+  a paid API. It pauses when the model calls `wait_for_players`, on `stop`, and after an LLM error.
+- Walking never digs or places blocks unless `movement` allows it, so some spots are unreachable.
+- Mineflayer speaks up to Minecraft 26.1. A newer server needs ViaVersion/ViaBackwards.
+- Don't give the bot operator rights unless you mean to.
+
+## Layout
+
+    src/index.ts    connection and chat wiring
+    src/agent.ts    system prompt and tool loop
+    src/actions.ts  Minecraft tools
+    src/inbox.ts    event queue (step 2 adds an MCP source here)
+    src/config.ts   mission file schema
+    src/llm.ts      OpenAI-compatible client
+    missions/       mission files for local and container runs
+    deploy/         Containerfile, Jenkinsfile, Helm chart, Argo CD apps, k3s scripts
+    test/           tests
+
+## Check
+
+    make check

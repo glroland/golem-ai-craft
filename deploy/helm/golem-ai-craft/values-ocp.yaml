@@ -1,0 +1,59 @@
+# OpenShift values (complete on their own). Used by deploy/argo-app.yaml:
+#   helm upgrade --install golem-ai-craft deploy/helm/golem-ai-craft -f deploy/helm/golem-ai-craft/values-ocp.yaml
+
+# One image for every agent; the tag is the Jenkins build number.
+image:
+  repository: registry.home.glroland.com/golem-ai-craft/golem-ai-craft
+  tag: "1"
+  pullPolicy: IfNotPresent
+
+# Settings shared by all agents (same shape as a local missions/*.yaml file).
+config:
+  server:
+    host: evolved.home.glroland.com
+    port: 25565
+    auth: offline
+  llm:
+    baseURL: https://evolved.home.glroland.com/ai/v1
+    model: halogen-qwen3.8-flash-next
+  chat:
+    operators: []        # usernames allowed to instruct agents; [] = anyone
+    respondTo: mention   # with several agents, each answers only when named
+  autonomy:
+    enabled: true
+    idleSeconds: 15
+  movement:
+    allowDigging: false
+    allowPlacing: false
+  limits:
+    maxStepsPerTurn: 12
+    historyChars: 60000
+    actionTimeoutSeconds: 90
+
+# One entry per agent. "name" (the in-game username) and "mission" are required;
+# any key from "config" can be overridden. "enabled: false" scales it to zero.
+agents:
+  scout:
+    enabled: true
+    name: Scout
+    mission: |
+      Help the players build up a starter base. Gather wood and stone, craft basic
+      tools, and keep the people who ask for help supplied. Never attack players and
+      never break blocks that look player-built.
+  # miner:
+  #   name: Miner
+  #   mission: |
+  #     Gather stone and coal and hand it to players who ask.
+  #   autonomy: { idleSeconds: 60 }
+
+# Only for an LLM endpoint that needs a key: an existing Secret in the namespace.
+apiKeySecret:
+  name: ""
+  key: apiKey
+
+resources:
+  requests:
+    cpu: 100m
+    memory: 512Mi
+  limits:
+    memory: 1Gi

@@ -1,0 +1,37 @@
+name: Scout            # in-game username (3-16 letters, digits, _)
+
+# Fixed when the agent starts. Chat cannot change it.
+mission: |
+  Help the players build up a starter base. Gather wood and stone, craft basic
+  tools, and keep the people who ask for help supplied. Never attack players and
+  never break blocks that look player-built.
+
+server:
+  host: localhost
+  port: 25565
+  # version: "1.21.11"   # omit to auto-detect
+  auth: offline          # "microsoft" if the server has online-mode=true
+
+llm:
+  baseURL: https://api.openai.com/v1   # any OpenAI-compatible endpoint
+  model: CHANGE_ME                     # a model that supports tool calling
+  apiKeyEnv: OPENAI_API_KEY            # env var holding the key; remove if none is needed
+  # temperature: 0.2
+  # extraBody: {}                      # extra request fields your server accepts
+
+chat:
+  operators: []          # usernames allowed to instruct the agent; [] = anyone
+  respondTo: all         # "all" public chat, or "mention" (name in message). Whispers always count.
+
+autonomy:
+  enabled: true          # work on the mission without being asked
+  idleSeconds: 15        # pause between self-started turns
+
+movement:
+  allowDigging: false    # true lets the bot tunnel through blocks while walking
+  allowPlacing: false    # true lets it scaffold/tower while walking
+
+limits:
+  maxStepsPerTurn: 12    # LLM calls per turn
+  historyChars: 60000    # conversation kept in context
+  actionTimeoutSeconds: 90

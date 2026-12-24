@@ -1,0 +1,71 @@
+{{- $names := dict }}
+{{- range $key, $agent := .Values.agents }}
+{{- if hasKey $names $agent.name }}
+{{- fail (printf "agents %s and %s use the same username; the server would kick one" (get $names $agent.name) $key) }}
+{{- end }}
+{{- $_ := set $names $agent.name $key }}
+{{- $ctx := dict "root" $ "release" $.Release.Name "key" $key "agent" $agent }}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "agent.fullname" $ctx }}
+  labels:
+    {{- include "agent.selector" $ctx | nindent 4 }}
+    app.kubernetes.io/managed-by: {{ $.Release.Service }}
+spec:
+  # Never more than one: two pods with one username kick each other off.
+  replicas: {{ ternary 1 0 (ne $agent.enabled false) }}
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      {{- include "agent.selector" $ctx | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "agent.selector" $ctx | nindent 8 }}
+      annotations:
+        # The mission is read once at startup, so a change must restart the pod.
+        checksum/mission: {{ include "agent.missionFile" $ctx | sha256sum }}
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: agent
+          image: "{{ $.Values.image.repository }}:{{ $.Values.image.tag }}"
+          imagePullPolicy: {{ $.Values.image.pullPolicy }}
+          {{- with $.Values.apiKeySecret }}
+          {{- if .name }}
+          env:
+            - name: LLM_API_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .name }}
+                  key: {{ .key }}
+          {{- end }}
+          {{- end }}
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          volumeMounts:
+            - name: mission
+              mountPath: /app/mission.yaml
+              subPath: mission.yaml
+              readOnly: true
+            - name: tmp
+              mountPath: /tmp
+          resources:
+            {{- toYaml $.Values.resources | nindent 12 }}
+      volumes:
+        - name: mission
+          configMap:
+            name: {{ include "agent.fullname" $ctx }}
+        - name: tmp
+          emptyDir: {}
+{{- end }}
