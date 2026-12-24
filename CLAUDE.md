@@ -81,3 +81,11 @@ over MCP. It has not yet been run against a real server.
   held until a player speaks.
 - Only the `share` tool is offered to the model, not the MCP server's own tools.
 - Use a `context` block in a values file only with an image new enough to accept it.
+
+## Next
+
+- Try the area, start, teleport, idle and mining work in game; none of it has run on a real server.
+  See which limits are too strict before changing them.
+- Model-written routines: the model turns its mission into a task list shaped like `idle.tasks`,
+  and code repeats it without model calls, each step still going through the guarded tools. The
+  model writes data only; the agent never runs code it wrote.
