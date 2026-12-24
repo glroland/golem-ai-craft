@@ -1,15 +1,32 @@
 # Dependencies
 node_modules/
 
-# Secrets
+# Secrets (.env.example is the template and stays tracked)
 .env
 .env.*
 !.env.example
 kubeconfig
+*.kubeconfig
+*.pem
+*.key
 
-# Build output and logs
+# Build output: image tarballs (Jenkinsfile), packaged charts and npm packs
 *-dockerimage.tar
-*.log
+*.tgz
+*.tsbuildinfo
+dist/
+coverage/
 
-# Local clutter
+# Logs and crash dumps
+*.log
+logs/
+
+# Tokens cached by mineflayer for server.auth: microsoft, if pointed inside the repo
+nmp-cache/
+
+# Editors, local tool settings and OS clutter
+.vscode/
+.idea/
+*.swp
+.claude/settings.local.json
 .DS_Store

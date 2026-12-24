@@ -1,21 +1,66 @@
-# Golem AI Craft
+# CLAUDE.md
+
+This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 
 LLM-driven Minecraft agent (mineflayer) that follows an immutable mission and takes requests in
-game chat. TypeScript on Node, run through `tsx`. See README.md for usage and layout.
+game chat. TypeScript on Node 22+, run through `tsx` with no build step (imports use `.ts`
+extensions). See README.md for running, containers and deployment.
 
-## Conventions
+## Commands
 
-- Local commands are `make` targets. Add new ones to the Makefile, and check with `make check`.
+Local commands are `make` targets (`make` lists them). Add new ones to the Makefile.
+
+    make check               # type check + tests; there is no linter
+    make run AGENT=scout     # run missions/scout.yaml against its server and LLM
+    make ping SERVER=host:port
+    make chart ENV=ocp|k3s   # lint and render the Helm chart
+
+A single test:
+
+    node --import tsx --test --test-name-pattern="stop cancels" test/agent.test.ts
+
+Tests run the real OpenAI client against a fake local endpoint, so they need no Minecraft server
+or LLM.
+
+## Architecture
+
+`index.ts` owns the Minecraft connection and turns chat and game events into `Inbox` events.
+`Agent` (`agent.ts`) loops: wait for events (or the autonomy timer), then run one turn of LLM
+calls and tool executions. It knows nothing about mineflayer: the LLM (`Complete`), tools and
+status string are injected, which is what the tests rely on. Minecraft tools live in
+`actions.ts`; `remember` and `wait_for_players` live in `Agent` because they change its state.
+
+Behavior that spans files:
+
+- **Context per request** is the system prompt (with the mission), the history, then a fresh
+  status and notes message that is never stored. History is trimmed by whole turns so tool calls
+  keep their results. All of it is in memory only.
+- **Tools** run one at a time through `runTool`, which never throws: tools report failure by
+  throwing, and the message goes back to the model. Timeout and stop only abandon the promise, so
+  a long-running tool must also honor its `AbortSignal` or the bot keeps acting.
+- **Stop** is handled in code in `index.ts`, not by the model, so it works mid-turn.
+- **Paused** (after `stop`, `wait_for_players` or an LLM error) only disables the autonomy timer.
+  Any queued event still runs a turn, but only `chat` and `whisper` clear the pause.
+- Chat output goes through `toChatLines`, which strips leading `/` so the model cannot run server
+  commands.
+
+## Configuration and deployment
+
 - The LLM is any OpenAI-compatible endpoint. A key is sent only if `llm.apiKeyEnv` names one.
-- The mission file is validated strictly (`src/config.ts`) and frozen. The Helm values files
-  use the same shape, so a schema change must be reflected in both and in `missions/example.yaml`.
-- One image for all agents; missions are deployment config.
+- The mission file is validated strictly (`src/config.ts`) and frozen. The Helm values files use
+  the same shape, so a schema change must be reflected in `values-ocp.yaml`, `values-k3s.yaml`
+  and `missions/example.yaml`.
+- One image for all agents; missions are deployment config. The chart makes one Deployment per
+  `agents:` entry, merging it over the shared `config:` block.
+- The image contains only the package files and `src/` (`deploy/Containerfile.dockerignore`), so
+  a new runtime directory must be added there and in the Containerfile.
 - Deploy conventions follow the `luminary` project (`deploy/`, Jenkinsfile, k3s scripts).
 
 ## Gotchas
 
 - mineflayer-pathfinder: parkour is off (the bot gets stuck), and `goto()` resolves even when no
-  path exists, so arrival is checked afterwards. Digging and placing while walking are off.
+  path exists, so arrival is checked afterwards. Digging and placing while walking are off unless
+  `movement` allows them.
 - The server is offline-mode Paper behind a newer version than mineflayer; the bot connects as 26.1.
 
 ## Status
