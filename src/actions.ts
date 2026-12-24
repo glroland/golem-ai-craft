@@ -13,6 +13,12 @@ const coord = z.object({ x: z.number(), y: z.number(), z: z.number() })
 const at = (p: Vec3) => `(${Math.floor(p.x)}, ${Math.floor(p.y)}, ${Math.floor(p.z)})`
 const count = z.number().int().min(1).max(64).default(1)
 
+const DIRECTIONS = { north: [0, -1], south: [0, 1], east: [1, 0], west: [-1, 0] } as const
+const CONTAINERS = ['chest', 'trapped_chest', 'barrel']
+/** Items smelted by one piece of each fuel, in order of preference. Nothing here is a tool. */
+const FUELS: [RegExp, number][] = [[/^(coal|charcoal)$/, 8], [/_planks$/, 1.5], [/_(log|wood)$/, 1.5], [/^stick$/, 0.5]]
+const fuelValue = (name: string) => FUELS.find(([pattern]) => pattern.test(name))?.[1]
+
 /** Tools bound to one bot connection. Call after spawn. */
 export function minecraftTools(bot: Bot, movement: Config['movement']): Tool[] {
   const movements = new Movements(bot)
@@ -91,6 +97,41 @@ export function minecraftTools(bot: Bot, movement: Config['movement']): Tool[] {
     await sleep(600, undefined, { signal })
   }
 
+  /** Walk to the block at "position", or to the nearest one of the given kinds. */
+  async function approach(kinds: string[], position: z.infer<typeof coord> | undefined, signal: AbortSignal) {
+    const ids = kinds.map((k) => bot.registry.blocksByName[k]!.id)
+    const block = position
+      ? bot.blockAt(new Vec3(position.x, position.y, position.z).floored())
+      : bot.findBlock({ matching: ids, maxDistance: 32 })
+    if (!block || !kinds.includes(block.name)) {
+      throw new Error(position ? `no ${kinds[0]} at that position` : `no ${kinds[0]} within 32 blocks`)
+    }
+    const p = block.position
+    await walk(new goals.GoalNear(p.x, p.y, p.z, 2), signal)
+    return block
+  }
+
+  /** Open a block's window, use it, and always close it again. */
+  async function withWindow<W extends { close(): void }, R>(opening: Promise<W>, use: (window: W) => Promise<R>) {
+    // mineflayer waits forever for a window that never opens, such as a chest with a block on top.
+    const timer = new AbortController()
+    const window = await Promise.race([
+      opening,
+      sleep(5000, undefined, { signal: timer.signal }).then(() => {
+        opening.then((w) => w.close(), () => {})
+        throw new Error('it did not open (is something on top of it?)')
+      }),
+    ]).finally(() => timer.abort())
+    try {
+      return await use(window)
+    } finally {
+      window.close()
+    }
+  }
+
+  const listItems = (items: { name: string; count: number }[]) =>
+    items.map((i) => `${i.name}×${i.count}`).join(', ') || 'empty'
+
   return [
     defineTool({
       name: 'say',
@@ -153,6 +194,41 @@ export function minecraftTools(bot: Bot, movement: Config['movement']): Tool[] {
         const p = player(username).position
         await walk(new goals.GoalNear(p.x, p.y, p.z, 2), signal)
         return `Reached ${username}.`
+      },
+    }),
+    defineTool({
+      name: 'explore',
+      description: 'Walk in a compass direction to see new terrain, stopping early if "lookFor" comes into range.',
+      input: z.object({
+        direction: z.enum(['north', 'south', 'east', 'west']),
+        distance: z.number().int().min(16).max(128).default(64),
+        lookFor: z.string().optional(),
+      }),
+      run: async ({ direction, distance, lookFor }, signal) => {
+        const ids = lookFor ? blockIds(lookFor) : undefined
+        const [dx, dz] = DIRECTIONS[direction]
+        const start = bot.entity.position.clone()
+        const sighting = () => {
+          const found = ids ? bot.findBlocks({ matching: ids, maxDistance: 48, count: 5 }) : []
+          return found.length ? ` Found ${found.map((p) => `${bot.blockAt(p)?.name} ${at(p)}`).join(', ')}.` : ''
+        }
+        const report = () => `Now at ${at(bot.entity.position)}.`
+        const began = Date.now()
+        for (let gone = 0; gone < distance; ) {
+          const found = sighting()
+          if (found) return `${report()}${found}`
+          // Return with a result before the action timeout would discard it.
+          if (Date.now() - began > 60_000) return `${report()} Stopped partway; explore again to continue.`
+          gone = Math.min(gone + 16, distance)
+          try {
+            await walk(new goals.GoalNearXZ(start.x + dx * gone, start.z + dz * gone, 3), signal)
+          } catch (error) {
+            signal.throwIfAborted()
+            if (bot.entity.position.distanceTo(start) < 4) throw error
+            return `${report()} Could not go further ${direction}.${sighting()}`
+          }
+        }
+        return `${report()}${sighting() || (lookFor ? ` No ${lookFor} seen.` : '')}`
       },
     }),
     defineTool({
@@ -247,6 +323,117 @@ export function minecraftTools(bot: Bot, movement: Config['movement']): Tool[] {
         }
         await bot.craft(recipe, times, useTable ?? undefined)
         return `Crafted ${item} (${times}×).`
+      },
+    }),
+    defineTool({
+      name: 'smelt',
+      description:
+        'Smelt or cook items in a furnace within 32 blocks. Waits up to a minute; collect the rest later with take_smelted.',
+      input: z.object({ item: z.string(), count, fuel: z.string().optional().describe('default: coal, charcoal or wood') }),
+      run: async ({ item, count, fuel }, signal) => {
+        const input = inInventory(item)
+        const block = await approach(['furnace'], undefined, signal)
+        return withWindow(bot.openFurnace(block), async (furnace) => {
+          const where = `furnace at ${at(block.position)}`
+          const loaded = furnace.inputItem()
+          if (loaded && loaded.name !== item) throw new Error(`${where} is busy smelting ${loaded.name}`)
+          const carried = (name: string) =>
+            furnace.items().reduce((n, i) => (i.name === name ? n + i.count : n), 0)
+          const amount = Math.min(count, carried(item))
+          // Fuel must not eat into the items being smelted.
+          const spare = (name: string) => carried(name) - (name === item ? amount : 0)
+          const inFurnace = furnace.fuelItem()
+          const names = fuel ? [fuel] : inFurnace ? [inFurnace.name] : furnace.items().map((i) => i.name)
+          const rank = (name: string) => FUELS.findIndex(([pattern]) => pattern.test(name))
+          const chosen = names.filter((n) => fuelValue(n) && spare(n) > 0).sort((a, b) => rank(a) - rank(b))[0]
+          if (inFurnace && fuel && inFurnace.name !== fuel) throw new Error(`${where} already holds ${inFurnace.name} as fuel`)
+          if (!chosen && !inFurnace) throw new Error(`no fuel${fuel ? ` (${fuel})` : ''}: carry coal, charcoal or wood`)
+
+          if (furnace.outputItem()) await furnace.takeOutput()
+          if (chosen) {
+            const wanted = Math.ceil(amount / fuelValue(chosen)!) - (inFurnace?.count ?? 0)
+            const n = Math.min(wanted, spare(chosen))
+            if (n > 0) await furnace.putFuel(itemId(chosen), null, n)
+          }
+          await furnace.putInput(input.type, null, amount)
+
+          const deadline = Date.now() + Math.min(amount * 10 + 5, 60) * 1000
+          let done = 0
+          let changed = Date.now()
+          // One item takes 10 seconds, so 15 without output means nothing is cooking.
+          while (furnace.inputItem() && Date.now() < deadline && Date.now() - changed < 15_000) {
+            await sleep(500, undefined, { signal })
+            const now = furnace.outputItem()?.count ?? 0
+            if (now !== done) {
+              done = now
+              changed = Date.now()
+            }
+          }
+          const output = furnace.outputItem()
+          const left = furnace.inputItem()?.count ?? 0
+          if (!output) {
+            if (furnace.inputItem()) await furnace.takeInput()
+            throw new Error(`nothing came out: ${item} may not be smeltable, or there was not enough fuel`)
+          }
+          const got = `${output.name}×${output.count}`
+          await furnace.takeOutput()
+          return `Took ${got} from the ${where}.${left ? ` ${left} ${item} still inside; use take_smelted later.` : ''}`
+        })
+      },
+    }),
+    defineTool({
+      name: 'take_smelted',
+      description: 'Collect finished items from a furnace.',
+      input: z.object({ position: coord.optional().describe('default: nearest furnace') }),
+      run: async ({ position }, signal) => {
+        const block = await approach(['furnace'], position, signal)
+        return withWindow(bot.openFurnace(block), async (furnace) => {
+          const output = furnace.outputItem()
+          const got = output ? `Took ${output.name}×${output.count}.` : 'Nothing is ready.'
+          if (output) await furnace.takeOutput()
+          const left = furnace.inputItem()
+          return left ? `${got} Still inside: ${left.name}×${left.count}.` : got
+        })
+      },
+    }),
+    defineTool({
+      name: 'look_in_chest',
+      description: 'List what is in a chest or barrel.',
+      input: z.object({ position: coord.optional().describe('default: nearest one') }),
+      run: async ({ position }, signal) => {
+        const block = await approach(CONTAINERS, position, signal)
+        return withWindow(bot.openContainer(block), async (chest) =>
+          `${block.name} at ${at(block.position)}: ${listItems(chest.containerItems())}`)
+      },
+    }),
+    defineTool({
+      name: 'deposit_in_chest',
+      description: 'Put carried items into a chest or barrel.',
+      input: z.object({ item: z.string(), count, position: coord.optional().describe('default: nearest one') }),
+      run: async ({ item, count, position }, signal) => {
+        const stack = inInventory(item)
+        const block = await approach(CONTAINERS, position, signal)
+        return withWindow(bot.openContainer(block), async (chest) => {
+          const n = Math.min(count, chest.items().reduce((sum, i) => (i.type === stack.type ? sum + i.count : sum), 0))
+          await chest.deposit(stack.type, null, n)
+          return `Put ${item}×${n} in the ${block.name} at ${at(block.position)}.`
+        })
+      },
+    }),
+    defineTool({
+      name: 'withdraw_from_chest',
+      description: 'Take items out of a chest or barrel.',
+      input: z.object({ item: z.string(), count, position: coord.optional().describe('default: nearest one') }),
+      run: async ({ item, count, position }, signal) => {
+        const id = itemId(item)
+        const block = await approach(CONTAINERS, position, signal)
+        return withWindow(bot.openContainer(block), async (chest) => {
+          const there = chest.containerItems().reduce((sum, i) => (i.type === id ? sum + i.count : sum), 0)
+          if (!there) throw new Error(`no ${item} in the ${block.name} at ${at(block.position)}`)
+          const n = Math.min(count, there)
+          await chest.withdraw(id, null, n)
+          return `Took ${item}×${n} from the ${block.name} at ${at(block.position)}.`
+        })
       },
     }),
     defineTool({
