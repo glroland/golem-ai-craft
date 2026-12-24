@@ -46,7 +46,7 @@ behavior: active         # "passive" waits to be asked; "wanderer" also keeps ex
 #   passwordEnv: RCON_PASSWORD
 
 chat:
-  operators: []          # usernames allowed to instruct the agent; [] = anyone
+  operators: []          # who may instruct the agent ([] = anyone) and teleport (needs RCON; [] = nobody)
   respondTo: all         # "all" public chat, or "mention" (name in message). Whispers always count.
 
 autonomy:

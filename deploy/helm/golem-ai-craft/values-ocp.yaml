@@ -17,7 +17,7 @@ config:
     baseURL: https://evolved.home.glroland.com/ai/v1
     model: halogen-qwen3.8-flash-next
   chat:
-    operators: []        # usernames allowed to instruct agents; [] = anyone
+    operators: []        # who may instruct agents ([] = anyone) and teleport ([] = nobody)
     respondTo: mention   # with several agents, each answers only when named
   # Behavior (passive, active or wanderer) and area, usually set per agent. Like context, only
   # use them once image.tag is a build that supports them.
@@ -69,7 +69,7 @@ contextSecret:
   name: ""
   key: token
 
-# The server's RCON password, for agents with a "start": an existing Secret in the namespace.
+# The server's RCON password, for "start" and teleports: an existing Secret in the namespace.
 rconSecret:
   name: ""
   key: password

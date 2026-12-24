@@ -11,6 +11,7 @@ import { Inbox } from './inbox.ts'
 import { createLlm } from './llm.ts'
 import { rcon } from './rcon.ts'
 import { startCommands } from './start.ts'
+import { teleport, teleportCommand, type Teleport } from './teleport.ts'
 
 const path = process.argv[2]
 if (!path) {
@@ -58,12 +59,38 @@ function status(bot: Bot): string {
   ].join('; ')
 }
 
-async function applyStart(bot: Bot) {
-  if (!config.start) return
+/** Runs server console commands, if the password is set. */
+function serverConsole() {
   const { host = config.server.host, port, passwordEnv } = config.rcon
   const password = process.env[passwordEnv]
-  if (!password) {
-    console.warn(`[start] ${passwordEnv} is not set; skipping start position and equipment`)
+  return password ? (commands: string[]) => rcon(host, port, password, commands) : undefined
+}
+
+async function onTeleport(kind: Teleport, username: string) {
+  const run = serverConsole()
+  let answer = 'Teleporting is not set up: I have no server console password.'
+  try {
+    if (run) {
+      answer = await teleport(kind, config, username, async (command) => {
+        const [reply = ''] = await run([command])
+        console.log(`[teleport] ${username}: ${command} -> ${reply}`)
+        // Otherwise a walk or follow already under way would carry the bot off again.
+        if (command.startsWith(`tp ${config.name} `)) bot.pathfinder.setGoal(null)
+        return reply
+      })
+    }
+  } catch (error) {
+    console.error('[teleport]', (error as Error).message)
+    answer = 'I could not reach the server console.'
+  }
+  bot.whisper(username, answer)
+}
+
+async function applyStart(bot: Bot) {
+  if (!config.start) return
+  const run = serverConsole()
+  if (!run) {
+    console.warn(`[start] ${config.rcon.passwordEnv} is not set; skipping start position and equipment`)
     return
   }
   const unknown = Object.keys(config.start.equipment).filter((item) => !bot.registry.itemsByName[item])
@@ -75,7 +102,7 @@ async function applyStart(bot: Bot) {
     const carried = bot.inventory.slots.filter((item) => item !== null)
     const commands = startCommands(config.name, config.start, carried)
     if (!commands.length) return
-    const replies = await rcon(host, port, password, commands)
+    const replies = await run(commands)
     commands.forEach((command, i) => console.log(`[start] ${command} -> ${replies[i]}`))
     await sleep(1000) // let the items and the new position reach the bot
   } catch (error) {
@@ -93,6 +120,8 @@ function onPlayerMessage(username: string, text: string, whisper: boolean) {
     bot.chat('Stopped.')
     return
   }
+  const kind = teleportCommand(config, text, whisper)
+  if (kind) return void onTeleport(kind, username)
   inbox.push({ source: whisper ? 'whisper' : 'chat', from: username, text })
 }
 

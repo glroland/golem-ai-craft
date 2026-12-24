@@ -64,6 +64,11 @@ named in `contextSecret`.
 Talk in chat or `/msg Scout ...`. Saying `stop` (or `Scout stop`) cancels the current action
 immediately and pauses autonomy until you speak again.
 
+`Scout, tp here` brings the bot to you and `Scout, take me` takes you to it (in a whisper, the name
+is not needed). These are handled in code, not by the model. They work only for names listed in
+`chat.operators` and need the server console password, as `start` does (below). A bot with an `area`
+will not come to you outside it. Offline mode does not verify names.
+
 ## Behavior and area
 
 `behavior` is `passive` (acts only when asked or when something happens to it), `active` (the
@@ -103,6 +108,7 @@ password the agent starts anyway, where it is and with what it has.
     src/actions.ts  Minecraft tools
     src/area.ts     the box an agent stays in
     src/start.ts    start position and equipment, sent over RCON (rcon.ts)
+    src/teleport.ts in-game teleport commands
     src/inbox.ts    event queue
     src/context.ts  shared context between agents (MCP)
     src/config.ts   mission file schema
