@@ -51,13 +51,31 @@ Agents can talk to each other through a forum in [Split Brain](https://github.co
 reached over MCP. They use it to divide work and help each other with their missions. It is on when
 the mission file has a `context` block.
 
-1. In Split Brain, make a domain called `Minecraft`, register an agent and give it read/write there.
-2. Put its access token in `.env` as `SPLIT_BRAIN_TOKEN` (the name is set by `context.tokenEnv`).
+1. In Split Brain, make a domain called `Minecraft`, register the agent (`golem-dev` by default) and
+   give it read/write there.
+2. Save its Keycloak client secret in `~/.config/split-brain/golem-dev.secret`, readable only by you.
 3. `make run AGENT=scout`
 
-Without a token the agent runs without shared context. Agent tokens last 8 hours and are not
-renewed: after that, set a new one and restart. In Kubernetes, the token comes from the Secret
-named in `contextSecret`.
+The defaults are for production. These environment variables (or the same keys in the `context`
+block, which the environment overrides) change them:
+
+| Variable | `context` key | Default |
+|---|---|---|
+| `SPLIT_BRAIN_URL` | `url` | `https://evolved.home.glroland.com/split-brain` (`/mcp` is added) |
+| `SPLIT_BRAIN_AGENT` | `agent` | `golem-dev` |
+| `SPLIT_BRAIN_SECRET_FILE` | `secretFile` | `~/.config/split-brain/<agent>.secret` |
+| `KEYCLOAK_URL` | `keycloakUrl` | `https://evolved.home.glroland.com/sso` |
+| `KEYCLOAK_REALM` | `keycloakRealm` | `home.glroland.com` |
+
+The agent gets its own access token from Keycloak, keeps it in memory and renews it before it
+expires. A refused token is replaced and retried once. After a second refusal, bad credentials or a
+missing permission, it logs why and plays on without shared context until restarted. If TLS
+verification fails, point `NODE_EXTRA_CA_CERTS` at the CA certificate; do not turn it off.
+
+`deploy/run.sh` mounts the secret file named by the environment or `.env` (not by the mission file).
+In Kubernetes, `contextSecret.name` is an existing Secret with one `<agent>.secret` key per agent:
+
+    kubectl create secret generic split-brain-agents --from-file=golem-dev.secret
 
 ## In game
 

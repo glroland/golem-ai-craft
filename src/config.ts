@@ -1,4 +1,5 @@
 import { readFileSync } from 'node:fs'
+import { homedir } from 'node:os'
 import { parse } from 'yaml'
 import { z } from 'zod'
 import { inArea } from './area.ts'
@@ -31,6 +32,37 @@ const idle = z.strictObject({
   everySeconds: z.number().min(5).default(30),
   checkInMinutes: z.number().positive().optional(), // a model turn now and then while away
   tasks: z.array(z.strictObject({ tool: z.string(), args: z.record(z.string(), z.unknown()).default({}) })).min(1),
+})
+
+/** Environment variables that replace settings in the mission file's "context" block. */
+const CONTEXT_ENV = {
+  SPLIT_BRAIN_URL: 'url',
+  SPLIT_BRAIN_AGENT: 'agent',
+  SPLIT_BRAIN_SECRET_FILE: 'secretFile',
+  KEYCLOAK_URL: 'keycloakUrl',
+  KEYCLOAK_REALM: 'keycloakRealm',
+}
+
+/** Shared context with other agents (Split Brain over MCP). */
+const context = z.strictObject({
+  url: z.url().default('https://evolved.home.glroland.com/split-brain'), // base or MCP URL
+  keycloakUrl: z.url().default('https://evolved.home.glroland.com/sso').refine(
+    (url) => /^(https:|http:\/\/(127\.0\.0\.1|localhost)[:/])/.test(url),
+    'must be https: the client secret is sent to it',
+  ),
+  keycloakRealm: z.string().default('home.glroland.com'),
+  agent: z.string().regex(/^[a-z0-9]+(-[a-z0-9]+)*$/, 'must be an agent name like golem-dev').default('golem-dev'),
+  secretFile: z.string().optional(), // default: ~/.config/split-brain/<agent>.secret
+  domain: z.string().default('Minecraft'),
+  forum: z.string().endsWith('.forum').default('agents.forum'),
+  pollSeconds: z.number().min(5).default(20),
+}).transform((c) => {
+  const base = c.url.replace(/\/+$/, '')
+  return {
+    ...c,
+    url: base.endsWith('/mcp') ? base : `${base}/mcp`,
+    secretFile: (c.secretFile ?? `~/.config/split-brain/${c.agent}.secret`).replace(/^~(?=\/)/, homedir()),
+  }
 })
 
 const fields = z.strictObject({
@@ -70,14 +102,7 @@ const fields = z.strictObject({
     enabled: z.boolean().default(true),
     idleSeconds: z.number().positive().default(15),
   }).prefault({}),
-  /** Shared context with other agents (Split Brain over MCP). Off unless present. */
-  context: z.strictObject({
-    url: z.url(),
-    tokenEnv: z.string().default('SPLIT_BRAIN_TOKEN'), // env var holding the bearer token
-    domain: z.string().default('Minecraft'),
-    forum: z.string().endsWith('.forum').default('agents.forum'),
-    pollSeconds: z.number().min(5).default(20),
-  }).optional(),
+  context: context.optional(), // off unless present
   movement: z.strictObject({
     allowDigging: z.boolean().default(false),
     allowPlacing: z.boolean().default(false),
@@ -104,9 +129,18 @@ function deepFreeze<T>(value: T): T {
   return value
 }
 
-/** Parse once at startup. The result is frozen: the mission cannot change while the agent runs. */
-export function parseConfig(source: string): Config {
-  return deepFreeze(schema.parse(parse(source)))
+type Env = Record<string, string | undefined>
+
+/**
+ * Parse once at startup. The result is frozen: the mission cannot change while the agent runs.
+ * "env" can replace shared context settings; it is applied before validation.
+ */
+export function parseConfig(source: string, env: Env = {}): Config {
+  const raw = parse(source)
+  if (raw?.context) {
+    for (const [name, key] of Object.entries(CONTEXT_ENV)) if (env[name]) raw.context[key] = env[name]
+  }
+  return deepFreeze(schema.parse(raw))
 }
 
-export const loadConfig = (path: string): Config => parseConfig(readFileSync(path, 'utf8'))
+export const loadConfig = (path: string): Config => parseConfig(readFileSync(path, 'utf8'), process.env)

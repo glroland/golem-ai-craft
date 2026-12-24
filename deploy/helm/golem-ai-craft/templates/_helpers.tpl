@@ -20,11 +20,19 @@ own keys. "enabled" is chart-only and is not passed to the agent.
 {{- $_ := set $config.llm "apiKeyEnv" "LLM_API_KEY" -}}
 {{- end -}}
 {{- if and .root.Values.contextSecret.name $config.context -}}
-{{- $_ := set $config.context "tokenEnv" "SPLIT_BRAIN_TOKEN" -}}
+{{- $_ := set $config.context "secretFile" "/app/split-brain/agent.secret" -}}
 {{- end -}}
 {{- if .root.Values.rconSecret.name -}}
 {{- $_ := set $config "rcon" ($config.rcon | default dict) -}}
 {{- $_ := set $config.rcon "passwordEnv" "RCON_PASSWORD" -}}
 {{- end -}}
 {{- toYaml $config -}}
+{{- end -}}
+
+{{/* The agent's Split Brain name, or nothing if it has no secret to mount. */}}
+{{- define "agent.splitBrain" -}}
+{{- $config := mergeOverwrite (deepCopy .root.Values.config) (omit (deepCopy .agent) "enabled") -}}
+{{- if and .root.Values.contextSecret.name $config.context -}}
+{{- $config.context.agent | default "golem-dev" -}}
+{{- end -}}
 {{- end -}}

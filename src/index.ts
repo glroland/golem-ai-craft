@@ -1,9 +1,11 @@
+import { existsSync } from 'node:fs'
 import { setTimeout as sleep } from 'node:timers/promises'
 import mineflayer, { type Bot } from 'mineflayer'
 import pathfinderPkg from 'mineflayer-pathfinder'
 import { minecraftTools } from './actions.ts'
 import { Agent } from './agent.ts'
 import { inArea } from './area.ts'
+import { clientCredentials } from './auth.ts'
 import { accepts, isStopCommand } from './chat.ts'
 import { loadConfig } from './config.ts'
 import { mcpCaller, SharedContext } from './context.ts'
@@ -21,6 +23,8 @@ if (!path) {
 }
 const config = loadConfig(path)
 const complete = createLlm(config)
+console.log(`[start] mission file ${path}; model ${config.llm.model} at ${config.llm.baseURL}`)
+console.log(`[start] joining Minecraft server ${config.server.host}:${config.server.port} as ${config.name}`)
 
 const bot = mineflayer.createBot({
   host: config.server.host,
@@ -36,14 +40,20 @@ const shutdown = new AbortController()
 let agent: Agent | undefined
 
 function sharedContext(): SharedContext | undefined {
-  if (!config.context) return
-  const { url, tokenEnv } = config.context
-  const token = process.env[tokenEnv]
-  if (!token) {
-    console.warn(`[context] ${tokenEnv} is not set; running without shared context`)
+  if (!config.context) {
+    console.log('[context] off: the mission file has no context block')
     return
   }
-  return new SharedContext(config.name, config.context, mcpCaller(url, token))
+  const { url, agent, keycloakUrl, keycloakRealm, secretFile, domain, forum, pollSeconds } = config.context
+  const clientId = `split-brain-agent-${agent}`
+  console.log(`[context] MCP server ${url}, forum ${domain}/${forum}, polled every ${pollSeconds}s`)
+  console.log(`[context] client ${clientId}, secret file ${secretFile}, Keycloak ${keycloakUrl} realm ${keycloakRealm}`)
+  if (!existsSync(secretFile)) {
+    console.warn('[context] there is no secret file; running without shared context')
+    return
+  }
+  const tokens = clientCredentials({ keycloakUrl, realm: keycloakRealm, clientId, secretFile })
+  return new SharedContext(config.name, config.context, mcpCaller(url, tokens))
 }
 const shared = sharedContext()
 

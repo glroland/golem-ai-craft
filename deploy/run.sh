@@ -56,9 +56,28 @@ up() {
   "$engine" rm -f "$name" >/dev/null 2>&1 || true
   local env=()
   [[ -f "$root/.env" ]] && env=(--env-file "$root/.env")
+  # The Split Brain client secret, if there is one, is mounted as a file.
+  setting() { # name: from the environment, else .env
+    local value="${!1:-}"
+    [[ -n "$value" || ! -f "$root/.env" ]] || value="$(sed -n "s/^$1=//p" "$root/.env" | tail -n 1)"
+    printf %s "$value"
+  }
+  local secret mount=()
+  secret="$(setting SPLIT_BRAIN_SECRET_FILE)"
+  if [[ -z "$secret" ]]; then
+    local identity
+    identity="$(setting SPLIT_BRAIN_AGENT)"
+    secret="$HOME/.config/split-brain/${identity:-golem-dev}.secret"
+  fi
+  secret="${secret/#\~/$HOME}"
+  if [[ -f "$secret" ]]; then
+    mount=(-v "$secret:/app/split-brain.secret:ro,Z" -e SPLIT_BRAIN_SECRET_FILE=/app/split-brain.secret)
+    # Rootless Podman: make the container user the owner of the file.
+    [[ "$(basename "$engine")" != podman ]] || mount+=(--userns=keep-id:uid=1000,gid=1000)
+  fi
   "$engine" run -d --name "$name" --restart unless-stopped \
     --read-only --tmpfs /tmp --cap-drop ALL --security-opt no-new-privileges \
-    ${env[@]+"${env[@]}"} \
+    ${env[@]+"${env[@]}"} ${mount[@]+"${mount[@]}"} \
     -v "$mission:/app/mission.yaml:ro,Z" \
     "$image" >/dev/null
   echo "started $name. Follow it with: deploy/run.sh logs $agent"

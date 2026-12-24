@@ -20,11 +20,18 @@ llm:
 
 # Shared context with other agents (Split Brain). Remove to turn it off.
 context:
-  url: https://evolved.home.glroland.com/split-brain/mcp
-  tokenEnv: SPLIT_BRAIN_TOKEN   # env var holding the access token (put it in .env)
+  # Defaults are for production. The environment (.env) replaces these: SPLIT_BRAIN_URL,
+  # SPLIT_BRAIN_AGENT, SPLIT_BRAIN_SECRET_FILE, KEYCLOAK_URL, KEYCLOAK_REALM.
+  # url: https://evolved.home.glroland.com/split-brain
+  # agent: golem-dev                     # Keycloak client split-brain-agent-<agent>
+  # secretFile: ~/.config/split-brain/golem-dev.secret
   domain: Minecraft
   # forum: agents.forum
   # pollSeconds: 20
+
+# How other players see the bot. Needs LibsDisguises on the server and RCON_PASSWORD in .env.
+appearance:
+  disguise: wolf   # wolf, cat, fox, pig, cow, sheep, chicken, horse, panda, parrot, villager, iron_golem, zombie, skeleton, creeper, enderman (and other mob types)
 
 chat:
   operators: []          # usernames allowed to instruct the agent; [] = anyone
