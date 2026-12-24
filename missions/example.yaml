@@ -34,6 +34,17 @@ behavior: active         # "passive" waits to be asked; "wanderer" also keeps ex
 #   min: { x: -100, z: -100 }
 #   max: { x: 100, z: 100 }
 
+# Uncomment to place and equip the agent each time it joins. Uses the server console (RCON),
+# with the password from .env; the model never gets access to it.
+# start:
+#   position: { x: 0, y: 64, z: 0 }   # teleported here
+#   equipment:                        # topped up to these amounts
+#     stone_axe: 1
+#     bread: 16
+# rcon:
+#   port: 25575                       # host defaults to server.host
+#   passwordEnv: RCON_PASSWORD
+
 chat:
   operators: []          # usernames allowed to instruct the agent; [] = anyone
   respondTo: all         # "all" public chat, or "mention" (name in message). Whispers always count.

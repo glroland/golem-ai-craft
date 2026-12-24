@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { parse } from 'yaml'
 import { z } from 'zod'
+import { inArea } from './area.ts'
 
 const corner = z.strictObject({ x: z.number().int(), y: z.number().int().optional(), z: z.number().int() })
 const area = z.strictObject({ min: corner, max: corner }).refine(
@@ -8,7 +9,16 @@ const area = z.strictObject({ min: corner, max: corner }).refine(
   'area.min must not exceed area.max',
 )
 
-const schema = z.strictObject({
+/** Applied through the server console each time the agent joins. */
+const start = z.strictObject({
+  position: z.strictObject({ x: z.number().int(), y: z.number().int(), z: z.number().int() }).optional(),
+  equipment: z.record(
+    z.string().regex(/^[a-z0-9_]+$/, 'must be an item id like stone_axe'),
+    z.number().int().min(1).max(2304),
+  ).default({}),
+})
+
+const fields = z.strictObject({
   name: z.string().regex(/^\w{3,16}$/, 'must be a valid Minecraft username'),
   mission: z.string().trim().min(1),
   server: z.strictObject({
@@ -32,6 +42,13 @@ const schema = z.strictObject({
   behavior: z.enum(['passive', 'active', 'wanderer']).default('active'),
   /** The box the agent stays in. Unlimited unless present. */
   area: area.optional(),
+  start: start.optional(),
+  /** The server console, used only for "start". The password is read from the named env var. */
+  rcon: z.strictObject({
+    host: z.string().optional(), // default: server.host
+    port: z.number().int().default(25575),
+    passwordEnv: z.string().default('RCON_PASSWORD'),
+  }).prefault({}),
   autonomy: z.strictObject({
     enabled: z.boolean().default(true),
     idleSeconds: z.number().positive().default(15),
@@ -54,6 +71,11 @@ const schema = z.strictObject({
     actionTimeoutSeconds: z.number().positive().default(90),
   }).prefault({}),
 })
+
+const schema = fields.refine(
+  ({ area, start }) => !area || !start?.position || inArea(area, start.position),
+  'start.position is outside area',
+)
 
 export type Config = z.infer<typeof schema>
 

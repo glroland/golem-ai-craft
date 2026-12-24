@@ -1,8 +1,10 @@
 import type { Vec3 } from 'vec3'
-import type { Config } from './config.ts'
 
 /** The box an agent must stay in, in block coordinates, edges included. */
-export type Area = NonNullable<Config['area']>
+export interface Area {
+  min: { x: number; y?: number | undefined; z: number }
+  max: { x: number; y?: number | undefined; z: number }
+}
 
 export function inArea(area: Area | undefined, p: { x: number; y: number; z: number }): boolean {
   if (!area) return true

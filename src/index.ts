@@ -1,3 +1,4 @@
+import { setTimeout as sleep } from 'node:timers/promises'
 import mineflayer, { type Bot } from 'mineflayer'
 import pathfinderPkg from 'mineflayer-pathfinder'
 import { minecraftTools } from './actions.ts'
@@ -8,6 +9,8 @@ import { loadConfig } from './config.ts'
 import { mcpCaller, SharedContext } from './context.ts'
 import { Inbox } from './inbox.ts'
 import { createLlm } from './llm.ts'
+import { rcon } from './rcon.ts'
+import { startCommands } from './start.ts'
 
 const path = process.argv[2]
 if (!path) {
@@ -55,6 +58,32 @@ function status(bot: Bot): string {
   ].join('; ')
 }
 
+async function applyStart(bot: Bot) {
+  if (!config.start) return
+  const { host = config.server.host, port, passwordEnv } = config.rcon
+  const password = process.env[passwordEnv]
+  if (!password) {
+    console.warn(`[start] ${passwordEnv} is not set; skipping start position and equipment`)
+    return
+  }
+  const unknown = Object.keys(config.start.equipment).filter((item) => !bot.registry.itemsByName[item])
+  if (unknown.length) console.warn(`[start] unknown items: ${unknown.join(', ')}`)
+  try {
+    // The inventory arrives shortly after spawn; counting too early would give everything again.
+    await sleep(2000)
+    // Every slot, so worn armor and the off hand count too.
+    const carried = bot.inventory.slots.filter((item) => item !== null)
+    const commands = startCommands(config.name, config.start, carried)
+    if (!commands.length) return
+    const replies = await rcon(host, port, password, commands)
+    commands.forEach((command, i) => console.log(`[start] ${command} -> ${replies[i]}`))
+    await sleep(1000) // let the items and the new position reach the bot
+  } catch (error) {
+    // Starting without the kit beats not starting.
+    console.error('[start]', (error as Error).message)
+  }
+}
+
 function onPlayerMessage(username: string, text: string, whisper: boolean) {
   if (!accepts(config, username, text, whisper)) return
   console.log(`[${whisper ? 'whisper' : 'chat'}] <${username}> ${text}`)
@@ -71,8 +100,10 @@ bot.on('chat', (username, message) => onPlayerMessage(username, message, false))
 bot.on('whisper', (username, message) => onPlayerMessage(username, message, true))
 bot.on('death', () => inbox.push({ source: 'game', text: 'You died and will respawn. Your inventory may be lost.' }))
 
-bot.once('spawn', () => {
+bot.once('spawn', async () => {
   console.log(`${config.name} joined ${config.server.host}:${config.server.port} (${bot.version})`)
+  await applyStart(bot)
+  if (shutdown.signal.aborted) return
   const tools = [...minecraftTools(bot, config.movement, config.area), ...(shared?.tools() ?? [])]
   agent = new Agent({ config, inbox, complete, tools, status: () => status(bot) })
   inbox.push({ source: 'game', text: 'You just joined the world.' })

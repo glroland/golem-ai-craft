@@ -74,6 +74,17 @@ Movement, mining, placing and chest tools refuse targets outside it, and walking
 of it. It cannot stop the agent being pushed, carried by water, teleported or respawned outside;
 it is then told to walk back.
 
+## Start position and equipment
+
+A `start` block teleports the agent to `position` and tops up `equipment` to the listed amounts
+each time it joins, including after a restart. It does not run again after a death.
+
+This uses the server console, so the server needs `enable-rcon=true` and an `rcon.password`, and
+the agent needs that password: `RCON_PASSWORD` in `.env`, or an existing Secret named in
+`rconSecret` for Kubernetes. The password gives full control of the server and RCON sends it
+unencrypted, so keep the port off the internet. The model has no access to it. Without the
+password the agent starts anyway, where it is and with what it has.
+
 ## Behavior notes
 
 - The mission is loaded once, frozen, and sent as the system prompt on every request. Players cannot
@@ -91,6 +102,7 @@ it is then told to walk back.
     src/agent.ts    system prompt and tool loop
     src/actions.ts  Minecraft tools
     src/area.ts     the box an agent stays in
+    src/start.ts    start position and equipment, sent over RCON (rcon.ts)
     src/inbox.ts    event queue
     src/context.ts  shared context between agents (MCP)
     src/config.ts   mission file schema

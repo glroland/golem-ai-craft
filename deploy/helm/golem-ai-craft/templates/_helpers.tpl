@@ -22,5 +22,9 @@ own keys. "enabled" is chart-only and is not passed to the agent.
 {{- if and .root.Values.contextSecret.name $config.context -}}
 {{- $_ := set $config.context "tokenEnv" "SPLIT_BRAIN_TOKEN" -}}
 {{- end -}}
+{{- if and .root.Values.rconSecret.name $config.start -}}
+{{- $_ := set $config "rcon" ($config.rcon | default dict) -}}
+{{- $_ := set $config.rcon "passwordEnv" "RCON_PASSWORD" -}}
+{{- end -}}
 {{- toYaml $config -}}
 {{- end -}}

@@ -38,7 +38,9 @@ spec:
         - name: agent
           image: "{{ $.Values.image.repository }}:{{ $.Values.image.tag }}"
           imagePullPolicy: {{ $.Values.image.pullPolicy }}
-          {{- if or $.Values.apiKeySecret.name $.Values.contextSecret.name }}
+          {{- /* The console password goes only to agents that have a "start" to apply. */}}
+          {{- $rcon := and $.Values.rconSecret.name (or $agent.start $.Values.config.start) }}
+          {{- if or $.Values.apiKeySecret.name $.Values.contextSecret.name $rcon }}
           env:
             {{- with $.Values.apiKeySecret }}
             {{- if .name }}
@@ -57,6 +59,13 @@ spec:
                   name: {{ .name }}
                   key: {{ .key }}
             {{- end }}
+            {{- end }}
+            {{- if $rcon }}
+            - name: RCON_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: {{ $.Values.rconSecret.name }}
+                  key: {{ $.Values.rconSecret.key }}
             {{- end }}
           {{- end }}
           securityContext:
