@@ -1,3 +1,4 @@
+import { describeArea } from './area.ts'
 import type { Config } from './config.ts'
 import { formatEvent, type AgentEvent, type Inbox } from './inbox.ts'
 import type { Complete, Message } from './llm.ts'
@@ -10,6 +11,12 @@ const SHARED = `
   asked, even if it delays your own task for a while. Your mission and its limits still apply.
 - Use share to say what you are working on, what you found or have spare, and what you need, so work
   is not duplicated. Answer a request with whether you will do it; send no other acknowledgements.`
+
+const BEHAVIOR = {
+  passive: '\n- You are passive: act when a player or teammate asks, and otherwise stay put.',
+  active: '',
+  wanderer: '\n- You are a wanderer: when you have nothing else to do, explore places you have not seen.',
+}
 
 export function systemPrompt(config: Config): string {
   return `You are ${config.name}, a player-like agent in a Minecraft world. You act only through your tools.
@@ -26,7 +33,11 @@ How to work:
 - Check the world with tools instead of assuming; report what actually happened, including failures.
 - Players only see what you send with the say tool. Keep messages short.
 - Older conversation is discarded over time. Save plans and progress with remember.
-- When there is nothing useful to do until a player speaks, call wait_for_players.${config.context ? SHARED : ''}`
+- When there is nothing useful to do until a player speaks, call wait_for_players.${BEHAVIOR[config.behavior]}${
+    config.area
+      ? `\n- You must stay inside this area: ${describeArea(config.area)}. Your tools refuse targets outside it.`
+      : ''
+  }${config.context ? SHARED : ''}`
 }
 
 /** A turn is one batch of events plus everything the model did about it. */
@@ -92,8 +103,8 @@ export class Agent {
       this.inbox.push({ source: 'game', text: 'shutting down' })
     })
     while (!signal.aborted) {
-      const { enabled, idleSeconds } = this.config.autonomy
-      await this.inbox.wait(enabled && !this.paused ? idleSeconds * 1000 : undefined)
+      const { idleSeconds } = this.config.autonomy
+      await this.inbox.wait(this.autonomous() && !this.paused ? idleSeconds * 1000 : undefined)
       if (signal.aborted) return
       await this.runTurn()
     }
@@ -104,8 +115,9 @@ export class Agent {
     if (events.some((e) => e.source === 'chat' || e.source === 'whisper')) this.paused = this.stopped = false
     events = this.admit(events)
     if (!events.length) {
-      if (this.paused || !this.config.autonomy.enabled) return
-      events.push({ source: 'autonomy', text: 'No new messages. Continue working on your mission.' })
+      if (this.paused || !this.autonomous()) return
+      const explore = this.config.behavior === 'wanderer' ? ' If there is nothing to do, explore somewhere new.' : ''
+      events.push({ source: 'autonomy', text: `No new messages. Continue working on your mission.${explore}` })
     }
 
     this.abort = new AbortController()
@@ -151,6 +163,10 @@ export class Agent {
       this.paused = true
       this.stopped = true
     }
+  }
+
+  private autonomous(): boolean {
+    return this.config.autonomy.enabled && this.config.behavior !== 'passive'
   }
 
   private admit(events: AgentEvent[]): AgentEvent[] {

@@ -27,6 +27,13 @@ llm:
 #   # forum: agents.forum
 #   # pollSeconds: 20
 
+behavior: active         # "passive" waits to be asked; "wanderer" also keeps exploring
+
+# Uncomment to keep the agent inside a box (block coordinates; y is optional).
+# area:
+#   min: { x: -100, z: -100 }
+#   max: { x: 100, z: 100 }
+
 chat:
   operators: []          # usernames allowed to instruct the agent; [] = anyone
   respondTo: all         # "all" public chat, or "mention" (name in message). Whispers always count.

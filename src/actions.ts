@@ -3,6 +3,7 @@ import type { Bot } from 'mineflayer'
 import pathfinderPkg from 'mineflayer-pathfinder'
 import { Vec3 } from 'vec3'
 import { z } from 'zod'
+import { describeArea, inArea, stepPenalty, type Area } from './area.ts'
 import { toChatLines } from './chat.ts'
 import type { Config } from './config.ts'
 import { defineTool, type Tool } from './tools.ts'
@@ -20,7 +21,7 @@ const FUELS: [RegExp, number][] = [[/^(coal|charcoal)$/, 8], [/_planks$/, 1.5], 
 const fuelValue = (name: string) => FUELS.find(([pattern]) => pattern.test(name))?.[1]
 
 /** Tools bound to one bot connection. Call after spawn. */
-export function minecraftTools(bot: Bot, movement: Config['movement']): Tool[] {
+export function minecraftTools(bot: Bot, movement: Config['movement'], area?: Area): Tool[] {
   const movements = new Movements(bot)
   // Parkour jumps are planned that the bot cannot make, leaving it stuck in place.
   movements.allowParkour = false
@@ -29,6 +30,12 @@ export function minecraftTools(bot: Bot, movement: Config['movement']): Tool[] {
   if (!movement.allowPlacing) {
     movements.scafoldingBlocks = []
     movements.allow1by1towers = false
+  }
+  if (area) {
+    const outside = (b: { position: Vec3 }) => (inArea(area, b.position) ? 0 : 1000)
+    movements.exclusionAreasStep.push((b) => stepPenalty(area, bot.entity.position, b.position))
+    movements.exclusionAreasBreak.push(outside)
+    movements.exclusionAreasPlace.push(outside)
   }
   bot.pathfinder.setMovements(movements)
   bot.pathfinder.thinkTimeout = 10_000
@@ -45,6 +52,19 @@ export function minecraftTools(bot: Bot, movement: Config['movement']): Tool[] {
     const family = bot.registry.blocksArray.filter((b) => b.name.endsWith(`_${name}`)).map((b) => b.id)
     if (!family.length) throw new Error(`unknown block "${name}" (use ids like oak_log)`)
     return family
+  }
+  const requireInside = (p: { x: number; y: number; z: number }, what: string) => {
+    if (area && !inArea(area, p)) throw new Error(`${what} is outside your area (${describeArea(area)})`)
+  }
+  /** Like bot.findBlocks, but only blocks inside the area. */
+  const findBlocks = (ids: number[], maxDistance: number, count: number) => {
+    const found = bot.findBlocks({ matching: ids, maxDistance, count: area ? 256 : count })
+    return found.filter((p) => inArea(area, p)).slice(0, count)
+  }
+  const findBlock = (ids: number[]) => {
+    if (!area) return bot.findBlock({ matching: ids, maxDistance: 32 })
+    const p = findBlocks(ids, 32, 1)[0]
+    return p ? bot.blockAt(p) : null
   }
   const inInventory = (name: string) => {
     const item = bot.inventory.items().find((i) => i.name === name)
@@ -102,11 +122,12 @@ export function minecraftTools(bot: Bot, movement: Config['movement']): Tool[] {
     const ids = kinds.map((k) => bot.registry.blocksByName[k]!.id)
     const block = position
       ? bot.blockAt(new Vec3(position.x, position.y, position.z).floored())
-      : bot.findBlock({ matching: ids, maxDistance: 32 })
+      : findBlock(ids)
     if (!block || !kinds.includes(block.name)) {
       throw new Error(position ? `no ${kinds[0]} at that position` : `no ${kinds[0]} within 32 blocks`)
     }
     const p = block.position
+    requireInside(p, `that ${block.name}`)
     await walk(new goals.GoalNear(p.x, p.y, p.z, 2), signal)
     return block
   }
@@ -167,7 +188,7 @@ export function minecraftTools(bot: Bot, movement: Config['movement']): Tool[] {
       description: 'Find positions of the nearest blocks of one type.',
       input: z.object({ block: z.string(), count, maxDistance: z.number().int().min(4).max(128).default(48) }),
       run: ({ block, count, maxDistance }) => {
-        const found = bot.findBlocks({ matching: blockIds(block), count, maxDistance })
+        const found = findBlocks(blockIds(block), maxDistance, count)
         return found.length ? found.map((p) => `${bot.blockAt(p)?.name} ${at(p)}`).join(', ') : `No ${block} within ${maxDistance} blocks.`
       },
     }),
@@ -182,6 +203,7 @@ export function minecraftTools(bot: Bot, movement: Config['movement']): Tool[] {
       description: 'Walk to coordinates.',
       input: coord.extend({ range: z.number().min(0).max(16).default(1) }),
       run: async ({ x, y, z, range }, signal) => {
+        requireInside({ x, y, z }, 'that spot')
         await walk(new goals.GoalNear(x, y, z, range), signal)
         return `Arrived at ${at(bot.entity.position)}.`
       },
@@ -192,6 +214,7 @@ export function minecraftTools(bot: Bot, movement: Config['movement']): Tool[] {
       input: z.object({ username: z.string() }),
       run: async ({ username }, signal) => {
         const p = player(username).position
+        requireInside(p, username)
         await walk(new goals.GoalNear(p.x, p.y, p.z, 2), signal)
         return `Reached ${username}.`
       },
@@ -209,7 +232,7 @@ export function minecraftTools(bot: Bot, movement: Config['movement']): Tool[] {
         const [dx, dz] = DIRECTIONS[direction]
         const start = bot.entity.position.clone()
         const sighting = () => {
-          const found = ids ? bot.findBlocks({ matching: ids, maxDistance: 48, count: 5 }) : []
+          const found = ids ? findBlocks(ids, 48, 5) : []
           return found.length ? ` Found ${found.map((p) => `${bot.blockAt(p)?.name} ${at(p)}`).join(', ')}.` : ''
         }
         const report = () => `Now at ${at(bot.entity.position)}.`
@@ -220,13 +243,25 @@ export function minecraftTools(bot: Bot, movement: Config['movement']): Tool[] {
           // Return with a result before the action timeout would discard it.
           if (Date.now() - began > 60_000) return `${report()} Stopped partway; explore again to continue.`
           gone = Math.min(gone + 16, distance)
+          let x = start.x + dx * gone
+          let z = start.z + dz * gone
+          let edge = false
+          if (area) {
+            const clampedX = Math.min(Math.max(x, area.min.x), area.max.x)
+            const clampedZ = Math.min(Math.max(z, area.min.z), area.max.z)
+            edge = clampedX !== x || clampedZ !== z
+            x = clampedX
+            z = clampedZ
+          }
           try {
-            await walk(new goals.GoalNearXZ(start.x + dx * gone, start.z + dz * gone, 3), signal)
+            // Stop exactly at the edge; elsewhere near enough will do.
+            await walk(new goals.GoalNearXZ(x, z, edge ? 1 : 3), signal)
           } catch (error) {
             signal.throwIfAborted()
             if (bot.entity.position.distanceTo(start) < 4) throw error
             return `${report()} Could not go further ${direction}.${sighting()}`
           }
+          if (edge) return `${report()} Reached the edge of your area.${sighting()}`
         }
         return `${report()}${sighting() || (lookFor ? ` No ${lookFor} seen.` : '')}`
       },
@@ -236,6 +271,7 @@ export function minecraftTools(bot: Bot, movement: Config['movement']): Tool[] {
       description: 'Keep following a player in the background until stop_moving or another movement.',
       input: z.object({ username: z.string() }),
       run: ({ username }) => {
+        requireInside(player(username).position, username)
         bot.pathfinder.setGoal(new goals.GoalFollow(player(username), 3), true)
         return `Following ${username}.`
       },
@@ -265,7 +301,7 @@ export function minecraftTools(bot: Bot, movement: Config['movement']): Tool[] {
         bot.on('playerCollect', onCollect)
         try {
           while (mined < count && failures < 5) {
-            const p = bot.findBlocks({ matching: ids, maxDistance: 48, count: 64 })
+            const p = findBlocks(ids, 48, 64)
               .find((c) => !unreachable.has(c.toString()))
             if (!p) break
             try {
@@ -307,7 +343,7 @@ export function minecraftTools(bot: Bot, movement: Config['movement']): Tool[] {
       input: z.object({ item: z.string(), times: count }),
       run: async ({ item, times }, signal) => {
         const id = itemId(item)
-        const table = bot.findBlock({ matching: blockIds('crafting_table'), maxDistance: 32 })
+        const table = findBlock(blockIds('crafting_table'))
         let recipe = bot.recipesFor(id, null, times, null)[0]
         let useTable: typeof table | undefined
         if (!recipe && table) {
@@ -442,6 +478,7 @@ export function minecraftTools(bot: Bot, movement: Config['movement']): Tool[] {
       input: coord.extend({ block: z.string() }),
       run: async ({ block, x, y, z }, signal) => {
         const target = new Vec3(x, y, z).floored()
+        requireInside(target, at(target))
         const current = bot.blockAt(target)
         if (!current || current.boundingBox !== 'empty') throw new Error(`${at(target)} is not empty`)
         const faces = [[0, -1, 0], [1, 0, 0], [-1, 0, 0], [0, 0, 1], [0, 0, -1], [0, 1, 0]]
@@ -480,6 +517,7 @@ export function minecraftTools(bot: Bot, movement: Config['movement']): Tool[] {
       run: async ({ username, item, count }, signal) => {
         const stack = inInventory(item)
         const p = player(username).position
+        requireInside(p, username)
         await walk(new goals.GoalNear(p.x, p.y, p.z, 2), signal)
         // Aim at their feet: a level throw sails over their head.
         await bot.lookAt(player(username).position, true)
@@ -507,10 +545,12 @@ export function minecraftTools(bot: Bot, movement: Config['movement']): Tool[] {
       run: async ({ mob }, signal) => {
         const target = bot.nearestEntity((e) => e.type !== 'player' && e.name === mob)
         if (!target || target.position.distanceTo(bot.entity.position) > 24) throw new Error(`no ${mob} nearby`)
+        requireInside(target.position, `the ${mob}`)
         bot.pathfinder.setGoal(new goals.GoalFollow(target, 2), true)
         try {
           while (bot.entities[target.id]) {
             signal.throwIfAborted()
+            if (!inArea(area, target.position)) return `The ${mob} left your area.`
             if (bot.health <= 6) return `Retreating: health is ${bot.health}.`
             if (target.position.distanceTo(bot.entity.position) <= 3) {
               await bot.lookAt(target.position.offset(0, (target.height ?? 1) * 0.8, 0), true)

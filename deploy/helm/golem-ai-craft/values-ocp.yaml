@@ -19,6 +19,10 @@ config:
   chat:
     operators: []        # usernames allowed to instruct agents; [] = anyone
     respondTo: mention   # with several agents, each answers only when named
+  # Behavior (passive, active or wanderer) and area, usually set per agent. Like context, only
+  # use them once image.tag is a build that supports them.
+  # behavior: active
+  # area: { min: { x: -100, z: -100 }, max: { x: 100, z: 100 } }
   autonomy:
     enabled: true
     idleSeconds: 15

@@ -2,6 +2,12 @@ import { readFileSync } from 'node:fs'
 import { parse } from 'yaml'
 import { z } from 'zod'
 
+const corner = z.strictObject({ x: z.number().int(), y: z.number().int().optional(), z: z.number().int() })
+const area = z.strictObject({ min: corner, max: corner }).refine(
+  ({ min, max }) => min.x <= max.x && min.z <= max.z && (min.y ?? -Infinity) <= (max.y ?? Infinity),
+  'area.min must not exceed area.max',
+)
+
 const schema = z.strictObject({
   name: z.string().regex(/^\w{3,16}$/, 'must be a valid Minecraft username'),
   mission: z.string().trim().min(1),
@@ -22,6 +28,10 @@ const schema = z.strictObject({
     operators: z.array(z.string()).default([]),
     respondTo: z.enum(['all', 'mention']).default('all'),
   }).prefault({}),
+  /** passive waits to be asked, active works on the mission, wanderer also keeps exploring. */
+  behavior: z.enum(['passive', 'active', 'wanderer']).default('active'),
+  /** The box the agent stays in. Unlimited unless present. */
+  area: area.optional(),
   autonomy: z.strictObject({
     enabled: z.boolean().default(true),
     idleSeconds: z.number().positive().default(15),

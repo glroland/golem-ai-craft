@@ -64,6 +64,16 @@ named in `contextSecret`.
 Talk in chat or `/msg Scout ...`. Saying `stop` (or `Scout stop`) cancels the current action
 immediately and pauses autonomy until you speak again.
 
+## Behavior and area
+
+`behavior` is `passive` (acts only when asked or when something happens to it), `active` (the
+default: works on its mission) or `wanderer` (active, and explores when it has nothing to do).
+
+`area` keeps the agent inside a box: `min` and `max` corners with `x` and `z`, and optionally `y`.
+Movement, mining, placing and chest tools refuse targets outside it, and walking does not path out
+of it. It cannot stop the agent being pushed, carried by water, teleported or respawned outside;
+it is then told to walk back.
+
 ## Behavior notes
 
 - The mission is loaded once, frozen, and sent as the system prompt on every request. Players cannot
@@ -80,6 +90,7 @@ immediately and pauses autonomy until you speak again.
     src/index.ts    connection and chat wiring
     src/agent.ts    system prompt and tool loop
     src/actions.ts  Minecraft tools
+    src/area.ts     the box an agent stays in
     src/inbox.ts    event queue
     src/context.ts  shared context between agents (MCP)
     src/config.ts   mission file schema

@@ -4,6 +4,7 @@ import { test } from 'node:test'
 import minecraftData from 'minecraft-data'
 import { Vec3 } from 'vec3'
 import { minecraftTools } from '../src/actions.ts'
+import { stepPenalty, type Area } from '../src/area.ts'
 import { runTool } from '../src/tools.ts'
 
 const registry = minecraftData('1.21.4')
@@ -11,7 +12,7 @@ const stack = (name: string, count: number) => ({ name, count, type: registry.it
 type Stack = ReturnType<typeof stack>
 
 /** Just enough of a bot: one block of the given kind, and walking that always arrives. */
-function fakeBot(kind: string, carried: Stack[], window: object) {
+function fakeBot(kind: string, carried: Stack[], window: object, area?: Area) {
   const block = { name: kind, position: new Vec3(2, 64, 0) }
   const position = new Vec3(0, 64, 0)
   const bot = Object.assign(new EventEmitter(), {
@@ -32,7 +33,7 @@ function fakeBot(kind: string, carried: Stack[], window: object) {
     openContainer: async () => window,
     openFurnace: async () => window,
   })
-  const tools = minecraftTools(bot as any, { allowDigging: false, allowPlacing: false })
+  const tools = minecraftTools(bot as any, { allowDigging: false, allowPlacing: false }, area)
   const run = (name: string, args: object) =>
     runTool(tools, name, JSON.stringify(args), new AbortController().signal, 30_000)
   return { bot, run }
@@ -108,4 +109,21 @@ test('explore walks the distance, or stops when it sees the target', async () =>
 
   bot.findBlocks = () => (bot.entity.position.x >= 16 ? [new Vec3(20, 60, -40)] : [])
   assert.match(await run('explore', { direction: 'east', lookFor: 'iron_ore' }), /\(16, 64, -40\).*Found iron_ore/)
+})
+
+test('the area limits targets, exploring and pathfinding', async () => {
+  const area = { min: { x: -10, z: -10 }, max: { x: 10, z: 10 } }
+  const { bot, run } = fakeBot('chest', [], {}, area)
+
+  assert.match(await run('go_to', { x: 50, y: 64, z: 0 }), /^Error: that spot is outside your area/)
+  assert.match(await run('place_block', { block: 'dirt', x: 0, y: 64, z: 11 }), /outside your area/)
+  assert.match(await run('explore', { direction: 'north', distance: 64 }), /\(0, 64, -10\).*edge of your area/)
+
+  bot.findBlocks = () => [new Vec3(20, 64, 0), new Vec3(5, 64, 0)]
+  assert.equal(await run('find_blocks', { block: 'chest', count: 2 }), 'chest (5, 64, 0)')
+
+  assert.equal(stepPenalty(area, new Vec3(0, 64, 0), new Vec3(10, 64, 0)), 0)
+  assert.ok(stepPenalty(area, new Vec3(0, 64, 0), new Vec3(11, 64, 0)) > 100)
+  // Already outside: free to walk back.
+  assert.equal(stepPenalty(area, new Vec3(30, 64, 0), new Vec3(29, 64, 0)), 0)
 })

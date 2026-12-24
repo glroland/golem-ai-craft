@@ -2,6 +2,7 @@ import mineflayer, { type Bot } from 'mineflayer'
 import pathfinderPkg from 'mineflayer-pathfinder'
 import { minecraftTools } from './actions.ts'
 import { Agent } from './agent.ts'
+import { inArea } from './area.ts'
 import { accepts, isStopCommand } from './chat.ts'
 import { loadConfig } from './config.ts'
 import { mcpCaller, SharedContext } from './context.ts'
@@ -46,6 +47,7 @@ function status(bot: Bot): string {
   const online = Object.keys(bot.players).filter((n) => n !== bot.username)
   return [
     `position (${p.x.toFixed(0)}, ${p.y.toFixed(0)}, ${p.z.toFixed(0)}) in ${bot.game.dimension}`,
+    ...(inArea(config.area, p) ? [] : ['OUTSIDE your area: go back inside']),
     `health ${bot.health}/20, food ${bot.food}/20`,
     bot.time.isDay ? 'day' : 'night',
     `holding ${bot.heldItem?.name ?? 'nothing'}`,
@@ -71,7 +73,7 @@ bot.on('death', () => inbox.push({ source: 'game', text: 'You died and will resp
 
 bot.once('spawn', () => {
   console.log(`${config.name} joined ${config.server.host}:${config.server.port} (${bot.version})`)
-  const tools = [...minecraftTools(bot, config.movement), ...(shared?.tools() ?? [])]
+  const tools = [...minecraftTools(bot, config.movement, config.area), ...(shared?.tools() ?? [])]
   agent = new Agent({ config, inbox, complete, tools, status: () => status(bot) })
   inbox.push({ source: 'game', text: 'You just joined the world.' })
   void agent.run(shutdown.signal)

@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { createServer } from 'node:http'
 import { z } from 'zod'
-import { Agent, trimHistory } from '../src/agent.ts'
+import { Agent, systemPrompt, trimHistory } from '../src/agent.ts'
 import { accepts, isStopCommand, toChatLines } from '../src/chat.ts'
 import { parseConfig } from '../src/config.ts'
 import { Inbox } from '../src/inbox.ts'
@@ -20,6 +20,14 @@ test('config is frozen and rejects unknown keys', () => {
   assert.throws(() => { (config as any).mission = 'x' }, TypeError)
   assert.throws(() => { (config.chat.operators as string[]).push('eve') }, TypeError)
   assert.throws(() => parseConfig(yaml('mision: typo')))
+})
+
+test('behavior and area are validated and described to the model', () => {
+  assert.equal(parseConfig(yaml()).behavior, 'active')
+  assert.throws(() => parseConfig(yaml('area: { min: { x: 5, z: 0 }, max: { x: 0, z: 9 } }')))
+  const prompt = systemPrompt(parseConfig(yaml('behavior: passive\narea: { min: { x: 0, z: 0 }, max: { x: 9, z: 9 } }')))
+  assert.match(prompt, /You are passive/)
+  assert.match(prompt, /x 0 to 9, z 0 to 9/)
 })
 
 test('chat filtering and sanitizing', () => {
