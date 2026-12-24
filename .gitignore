@@ -17,7 +17,10 @@ kubeconfig
 dist/
 coverage/
 
-# Logs and crash dumps
+# Logs and temporary files from local runs
+target/
+
+# Stray logs and crash dumps
 *.log
 logs/
 

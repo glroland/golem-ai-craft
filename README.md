@@ -12,6 +12,9 @@ Needs Node 22 or later and a Minecraft Java server.
     make ping SERVER=host:25565  # check the server version (mineflayer 4.39.1: up to 26.1)
     make run AGENT=scout
 
+Logs from `make run` are saved in `target/logs/`, and temporary files from local runs and tests go to
+`target/tmp/`. `make clean` removes them.
+
 If your LLM endpoint needs a key, copy `.env.example` to `.env`, add it, and name the variable in
 `llm.apiKeyEnv`. Run `make` to list all targets.
 

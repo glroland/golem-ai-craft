@@ -9,6 +9,7 @@ extensions). See README.md for running, containers and deployment.
 ## Commands
 
 Local commands are `make` targets (`make` lists them). Add new ones to the Makefile.
+Anything temporary from local dev/test (logs, temp files, generated output) goes under `target/`.
 
     make check               # type check + tests; there is no linter
     make run AGENT=scout     # run missions/scout.yaml against its server and LLM

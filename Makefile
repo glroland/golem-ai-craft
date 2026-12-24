@@ -2,6 +2,10 @@ AGENT  ?= scout
 ENV    ?= ocp
 SERVER ?= evolved.home.glroland.com:25565
 MISSION = missions/$(AGENT).yaml
+# Logs and temporary files from local dev and test runs.
+TARGET = $(CURDIR)/target
+TMP    = $(TARGET)/tmp
+LOGS   = $(TARGET)/logs
 
 .DEFAULT_GOAL := help
 .PHONY: help install run ping new test typecheck check clean image up logs down chart deploy-k3s
@@ -9,28 +13,37 @@ MISSION = missions/$(AGENT).yaml
 help: ## Show this help
 	@grep -E '^[a-z0-9-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  make %-10s %s\n", $$1, $$2}'
 
-install: node_modules ## Install dependencies
+# Not exported for the container and deploy targets: a long TMPDIR breaks ssh control sockets.
+install run ping test typecheck check: export TMPDIR = $(TMP)
+install run ping test typecheck check: export npm_config_logs_dir = $(LOGS)/npm
+
+$(TMP) $(LOGS):
+	@mkdir -p $@
+
+install: $(TMP) node_modules ## Install dependencies
 
 node_modules: package.json package-lock.json
 	npm install
 	@touch node_modules
 
-run: node_modules ## Start an agent (AGENT=scout)
+run: $(TMP) $(LOGS) node_modules ## Start an agent (AGENT=scout)
 	@test -f $(MISSION) || { echo "no $(MISSION); create it with: make new AGENT=$(AGENT)"; exit 1; }
-	node --env-file-if-exists=.env --import tsx src/index.ts $(MISSION)
+	@# tee -i survives Ctrl-C, so the shutdown messages are logged too.
+	@log="$(LOGS)/$(AGENT)-$$(date +%Y%m%d-%H%M%S).log"; echo "logging to $$log"; \
+	bash -c 'set -o pipefail; node --env-file-if-exists=.env --import tsx src/index.ts "$$1" 2>&1 | tee -i "$$2"' run "$(MISSION)" "$$log"
 
 new: ## Create a mission file from the example (AGENT=name)
 	@test ! -e $(MISSION) || { echo "$(MISSION) already exists"; exit 1; }
 	cp missions/example.yaml $(MISSION)
 	@echo "edit $(MISSION) (name, mission, server, model)"
 
-ping: node_modules ## Show the server version (SERVER=host:port)
+ping: $(TMP) node_modules ## Show the server version (SERVER=host:port)
 	@npm run --silent ping -- $(SERVER)
 
-test: node_modules ## Run tests
+test: $(TMP) node_modules ## Run tests
 	@npm test
 
-typecheck: node_modules ## Type check
+typecheck: $(TMP) node_modules ## Type check
 	@npm run --silent typecheck
 
 check: typecheck test ## Type check and test
@@ -54,5 +67,5 @@ chart: ## Lint and render the Helm chart (ENV=ocp|k3s)
 deploy-k3s: ## Load the image onto the k3s node and deploy
 	@deploy/deploy-k3s.sh
 
-clean: ## Remove installed dependencies
-	rm -rf node_modules
+clean: ## Remove installed dependencies and target/
+	rm -rf node_modules target
