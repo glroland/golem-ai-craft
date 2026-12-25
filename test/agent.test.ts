@@ -87,6 +87,27 @@ test('tool loop returns a result for every call, including bad ones', async () =
   assert.match(results[2].content, /^Error/)
 })
 
+test('a message arriving in the last step starts a turn of its own', async () => {
+  const api = await fakeEndpoint([{ role: 'assistant', content: null, tool_calls: [call('1', 'work', '{}')] }])
+  const config = parseConfig(yaml('behavior: passive\nlimits: { maxStepsPerTurn: 1 }').replace('http://127.0.0.1:1/v1', api.baseURL))
+  const inbox = new Inbox()
+  const work = defineTool({
+    name: 'work', description: 'work', input: z.object({}),
+    run: () => {
+      inbox.push({ source: 'chat', from: 'alex', text: 'come here' })
+      return 'ok'
+    },
+  })
+  const agent = new Agent({ config, inbox, complete: createLlm(config), tools: [work], status: () => 'ok' })
+  inbox.push({ source: 'chat', from: 'alex', text: 'start' })
+  await agent.runTurn()
+  await agent.runTurn()
+  api.close()
+
+  assert.equal(api.requests.length, 2)
+  assert.ok(api.requests[1].messages.some((m: any) => m.content === '[chat] <alex> come here'))
+})
+
 test('stop cancels a running action', async () => {
   const api = await fakeEndpoint([{ role: 'assistant', content: null, tool_calls: [call('1', 'hang', '{}')] }])
   const config = parseConfig(yaml().replace('http://127.0.0.1:1/v1', api.baseURL))

@@ -195,7 +195,9 @@ export class Agent {
         }
         if (calls.some((c) => c.function.name === 'wait_for_players')) return
 
-        // Messages that arrived mid-turn are delivered before the next model call.
+        // Messages that arrived mid-turn are delivered before the next model call. After the last
+        // step there is none, so they stay queued and start a turn of their own.
+        if (step === this.config.limits.maxStepsPerTurn - 1) return
         const late = this.admit(this.inbox.drain())
         if (late.length) turn.push({ role: 'user', content: late.map(formatEvent).join('\n') })
       }
