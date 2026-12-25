@@ -29,6 +29,7 @@ behavior: wanderer
 
 # Given over the server console on joining (needs RCON_PASSWORD), topped up to these amounts.
 start:
+  near: { x: -144, z: -336 }   # the plains village the agents share
   equipment: { stone_sword: 1, stone_pickaxe: 1, bread: 16 }
 
 server:

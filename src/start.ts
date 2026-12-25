@@ -13,6 +13,10 @@ export function startCommands(name: string, start: Start, carried: { name: strin
     const { x, y, z } = start.position
     commands.push(`tp ${name} ${x} ${y} ${z}`)
   }
+  if (start.near) {
+    const { x, z } = start.near
+    commands.push(`execute in minecraft:overworld run spreadplayers ${x} ${z} 0 16 false ${name}`)
+  }
   for (const [item, wanted] of Object.entries(start.equipment)) {
     const have = carried.reduce((n, i) => (i.name === item ? n + i.count : n), 0)
     if (have < wanted) commands.push(`give ${name} minecraft:${item} ${wanted - have}`)

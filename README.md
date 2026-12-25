@@ -133,7 +133,9 @@ it is then told to walk back.
 ## Start position and equipment
 
 A `start` block teleports the agent to `position` and tops up `equipment` to the listed amounts
-each time it joins, including after a restart. It does not run again after a death.
+each time it joins, including after a restart.
+Use `near: { x, z }` instead of `position` to land somewhere on the surface within 16 blocks, such as
+in a village; several agents with the same `near` start together. It does not run again after a death.
 
 This uses the server console, so the server needs `enable-rcon=true` and an `rcon.password`, and
 the agent needs that password: `RCON_PASSWORD` in `.env`, or an existing Secret named in

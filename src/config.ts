@@ -13,6 +13,8 @@ const area = z.strictObject({ min: corner, max: corner }).refine(
 /** Applied through the server console each time the agent joins. */
 const start = z.strictObject({
   position: z.strictObject({ x: z.number().int(), y: z.number().int(), z: z.number().int() }).optional(),
+  /** Instead of position: somewhere on the surface within 16 blocks, such as in a village. */
+  near: z.strictObject({ x: z.number().int(), z: z.number().int() }).optional(),
   equipment: z.record(
     z.string().regex(/^[a-z0-9_]+$/, 'must be an item id like stone_axe'),
     z.number().int().min(1).max(2304),
@@ -125,6 +127,11 @@ const fields = z.strictObject({
 })
 
 const schema = fields
+  .refine(({ start }) => !start?.position || !start.near, 'give start.position or start.near, not both')
+  .refine(
+    ({ area, start }) => !area || !start?.near || inArea(area, { ...start.near, y: area.min.y ?? area.max.y ?? 0 }),
+    'start.near is outside area',
+  )
   .refine(
     ({ area, start }) => !area || !start?.position || inArea(area, start.position),
     'start.position is outside area',

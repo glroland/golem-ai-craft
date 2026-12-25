@@ -16,6 +16,10 @@ test('start tops up equipment and rejects unsafe or misplaced settings', () => {
   const carried = [{ name: 'bread', count: 10 }, { name: 'stone_axe', count: 1 }]
   assert.deepEqual(startCommands('Scout', start!, carried), ['tp Scout 1 64 2', 'give Scout minecraft:bread 6'])
 
+  const near = parseConfig(yaml('start: { near: { x: -5, z: 9 } }')).start!
+  assert.deepEqual(startCommands('Scout', near, []), ['execute in minecraft:overworld run spreadplayers -5 9 0 16 false Scout'])
+  assert.throws(() => parseConfig(yaml('start: { near: { x: 1, z: 2 }, position: { x: 1, y: 64, z: 2 } }')), /not both/)
+
   assert.throws(() => parseConfig(yaml('start: { equipment: { "bread 1\\nop eve": 1 } }')))
   assert.throws(() => parseConfig(yaml(
     'area: { min: { x: 0, z: 0 }, max: { x: 9, z: 9 } }\nstart: { position: { x: 10, y: 64, z: 0 } }',
