@@ -52,6 +52,9 @@ To add or remove an agent in both values files (`deploy/agent.ts --help` has the
 file. Everything else comes from the shared `config:` block. To apply later edits to a mission file,
 remove the agent and add it again.
 
+`add` also runs `setup-keycloak-agents.sh` for the name the agent signs in with (`context.agent`)
+and `split-brain-secret.sh` for each cluster, asking before each change; `--no-security` skips this.
+
 Changing a mission restarts that agent. Set `enabled: false` to stop one; a manual scale is undone by Argo CD.
 
 ## Shared context
@@ -62,9 +65,11 @@ the mission file has a `context` block.
 
 1. In Split Brain, make a domain called `Minecraft`, register the agent (`golem-dev` by default) and
    give it read/write there.
-2. `make secret` saves its Keycloak client secret in `~/.config/split-brain/golem-dev.secret`,
-   copying it from `../split-brain/target/secrets` or asking for it.
-3. `make run AGENT=scout`
+2. `deploy/setup-keycloak-agents.sh` makes the Keycloak clients `split-brain-agent-<name>` for
+   `golem-dev` and `golem-1` to `golem-10` (or only those you name) and saves their secrets in
+   `target/secrets`. It uses the `../split-brain` checkout and needs a Keycloak admin.
+3. `make secret` installs the secret in `~/.config/split-brain/golem-dev.secret`, or asks for it.
+4. `make run AGENT=scout`
 
 The defaults are for production. These environment variables (or the same keys in the `context`
 block, which the environment overrides) change them:

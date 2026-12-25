@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { parse } from 'yaml'
-import { addAgent, removeAgent } from '../deploy/agent.ts'
+import { addAgent, identities, removeAgent } from '../deploy/agent.ts'
 
 const values = `# Shared.
 config:
@@ -40,4 +40,10 @@ test('removing an agent others copy from, or the last one, keeps the file valid'
   const none = removeAgent(one, 'miner2')
   assert.deepEqual(read(none).agents, {})
   assert.equal(read(addAgent(none, { name: 'Scout', mission: 'Look.' })).agents.scout.name, 'Scout')
+})
+
+test('each agent signs in as the shared name unless it has its own', () => {
+  const yaml = 'config: { context: { agent: golem-dev } }\nagents:\n  a: { name: A }\n  b: { name: Bee, context: { agent: golem-2 } }\n'
+  assert.deepEqual(identities(yaml), { a: 'golem-dev', b: 'golem-2' })
+  assert.deepEqual(identities('config: {}\nagents:\n  a: { name: A }\n'), {})
 })

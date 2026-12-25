@@ -2,6 +2,7 @@
  * Add or remove an agent in the Helm values files. An agent is one entry under "agents:", built from
  * its mission file; the chart needs nothing else. Run with --help for usage.
  */
+import { spawnSync } from 'node:child_process'
 import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { join, relative } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -10,11 +11,13 @@ import { parse, stringify } from 'yaml'
 import { parseConfig } from '../src/config.ts'
 
 const USAGE = `usage:
-  agent.ts add NAME [--from scout|alfred|...] [--env ocp|k3s]
+  agent.ts add NAME [--from scout|alfred|...] [--env ocp|k3s] [--no-security]
   agent.ts remove NAME [--env ocp|k3s]
 
 add     Writes NAME into the values files (both unless --env) from missions/<name>.yaml.
         Without that file, it is first cloned from missions/<from>.yaml (default: scout).
+        Then sets up the agent's Split Brain client (setup-keycloak-agents.sh) and each
+        cluster's Secret (split-brain-secret.sh), asking first. --no-security skips both.
 remove  Takes NAME out of the values files. The mission file is kept.`
 
 /** What belongs to one agent. The rest, such as server and LLM, comes from the shared "config". */
@@ -81,11 +84,43 @@ export function removeAgent(values: string, key: string): string {
   return result
 }
 
+/** The Split Brain name each agent signs in with, as the chart works it out. */
+export function identities(values: string): Record<string, string> {
+  const { config, agents } = read(values)
+  return Object.fromEntries(Object.entries(agents ?? {}).flatMap(([key, entry]) => {
+    const context = { ...(config.context as Entry | undefined), ...(entry.context as Entry | undefined) }
+    return Object.keys(context).length ? [[key, String(context.agent ?? 'golem-dev')]] : []
+  }))
+}
+
+/**
+ * Give the added agent its Keycloak client and put the secrets in each cluster. The scripts ask for
+ * the admin password and before changing anything. Returns false if a step did not finish.
+ */
+function secure(results: { env: string; text: string }[], key: string): boolean {
+  const run = (script: string, ...args: string[]) =>
+    spawnSync(fileURLToPath(new URL(script, import.meta.url)), args, { stdio: 'inherit' }).status === 0
+  const using = results.filter(({ text }) => identities(text)[key])
+  if (!using.length) return true
+  if (!process.stdin.isTTY) {
+    console.warn('Security was not set up: there is no terminal to ask on.')
+    return false
+  }
+  // One realm serves both clusters.
+  const names = [...new Set(using.map(({ text }) => identities(text)[key]!))]
+  if (!run('setup-keycloak-agents.sh', using.at(-1)!.env, ...names)) return false
+  // The Secret is replaced as a whole, so name every identity that cluster uses.
+  return using.map(({ env, text }) => run('split-brain-secret.sh', env, ...new Set(Object.values(identities(text))))).every(Boolean)
+}
+
 function main(args: string[]): void {
   const { values: options, positionals } = parseArgs({
     args,
     allowPositionals: true,
-    options: { from: { type: 'string', default: 'scout' }, env: { type: 'string' }, help: { type: 'boolean' } },
+    options: {
+      from: { type: 'string', default: 'scout' }, env: { type: 'string' },
+      'no-security': { type: 'boolean' }, help: { type: 'boolean' },
+    },
   })
   const [command, name] = positionals
   if (options.help) return console.log(USAGE)
@@ -95,8 +130,8 @@ function main(args: string[]): void {
 
   const root = fileURLToPath(new URL('..', import.meta.url))
   const shown = (path: string) => relative(root, path)
-  const files = (options.env ? [options.env] : ['ocp', 'k3s'])
-    .map((env) => join(root, `deploy/helm/golem-ai-craft/values-${env}.yaml`))
+  const envs = options.env ? [options.env] : ['ocp', 'k3s']
+  const files = envs.map((env) => join(root, `deploy/helm/golem-ai-craft/values-${env}.yaml`))
   const key = agentKey(name)
   let change = (text: string) => removeAgent(text, key)
 
@@ -119,6 +154,12 @@ function main(args: string[]): void {
   for (const [file, text] of results) {
     writeFileSync(file, text)
     console.log(`${command === 'add' ? 'added to' : 'removed from'} ${shown(file)}: ${key}`)
+  }
+  if (command === 'add' && !options['no-security']) {
+    if (!secure(results.map(([, text], i) => ({ env: envs[i]!, text })), key)) {
+      console.warn('The values are written, but security setup did not finish. To redo it, remove the agent and add it again.')
+      process.exitCode = 1
+    }
   }
   console.log('Check with "make chart ENV=ocp", then commit and push to deploy.')
 }

@@ -17,8 +17,8 @@ agent named, so name every agent that uses it.
   --force  replace a local secret that differs
 
 Each secret is read from the first of these, else asked for without echo:
-  <SECRETS_DIR>/<agent>.secret   default: ../split-brain/target/secrets, where
-                                 split-brain's setup-keycloak-agents.sh saves them
+  <SECRETS_DIR>/<agent>.secret   default: target/secrets, where
+                                 deploy/setup-keycloak-agents.sh saves them
   ~/.config/split-brain/<agent>.secret
 
 Optional environment: SECRETS_DIR, NAMESPACE and SECRET_NAME (defaults:
@@ -48,7 +48,7 @@ for agent in "${agents[@]}"; do
 done
 
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-source_dir="${SECRETS_DIR:-$root/../split-brain/target/secrets}"
+source_dir="${SECRETS_DIR:-$root/target/secrets}"
 local_dir="$HOME/.config/split-brain"
 
 umask 077
