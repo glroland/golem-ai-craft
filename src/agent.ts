@@ -36,7 +36,8 @@ const BEHAVIOR = {
   wanderer: '\n- You are a wanderer: when you have nothing else to do, explore places you have not seen.',
 }
 
-export function systemPrompt(config: Config): string {
+/** "shared": the shared context tools are there, which a context block alone does not ensure. */
+export function systemPrompt(config: Config, shared: boolean): string {
   return `You are ${config.name}, a player-like agent in a Minecraft world. You act only through your tools.
 
 <mission>
@@ -56,7 +57,7 @@ How to work:
     config.area
       ? `\n- You must stay inside this area: ${describeArea(config.area)}. Your tools refuse targets outside it.`
       : ''
-  }${config.build ? BUILDER : ''}${config.context ? SHARED : ''}`
+  }${config.build ? BUILDER : ''}${shared ? SHARED : ''}`
 }
 
 /** A turn is one batch of events plus everything the model did about it. */
@@ -202,7 +203,7 @@ export class Agent {
         trimHistory(this.turns, this.config.limits.historyChars)
         const known = this.knowledge()
         const messages: Message[] = [
-          { role: 'system', content: systemPrompt(this.config) },
+          { role: 'system', content: systemPrompt(this.config, this.tools.some((t) => t.name === 'share')) },
           ...this.turns.flat(),
           // Current state goes last and is never stored, so it can't go stale in history.
           {

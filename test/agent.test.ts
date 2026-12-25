@@ -25,9 +25,16 @@ test('config is frozen and rejects unknown keys', () => {
 test('behavior and area are validated and described to the model', () => {
   assert.equal(parseConfig(yaml()).behavior, 'active')
   assert.throws(() => parseConfig(yaml('area: { min: { x: 5, z: 0 }, max: { x: 0, z: 9 } }')))
-  const prompt = systemPrompt(parseConfig(yaml('behavior: passive\narea: { min: { x: 0, z: 0 }, max: { x: 9, z: 9 } }')))
+  const prompt = systemPrompt(parseConfig(yaml('behavior: passive\narea: { min: { x: 0, z: 0 }, max: { x: 9, z: 9 } }')), false)
   assert.match(prompt, /You are passive/)
   assert.match(prompt, /x 0 to 9, z 0 to 9/)
+})
+
+test('teammates are described only with the shared context tools', () => {
+  // A context block with a missing secret gives no tools, so it must not count.
+  const config = parseConfig(yaml('context: {}'))
+  assert.doesNotMatch(systemPrompt(config, false), /teammates|update_wishlist/)
+  assert.match(systemPrompt(config, true), /teammates/)
 })
 
 test('chat filtering and sanitizing', () => {
