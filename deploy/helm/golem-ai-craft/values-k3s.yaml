@@ -49,7 +49,7 @@ config:
   # refuse to start on an unknown key); without contextSecret below, agents play on without it.
   context:
     url: https://evolved.home.glroland.com/split-brain
-    agent: golem-dev   # set per agent if each has its own
+    agent: golem-dev   # each agent below has its own, golem-<agent>
     domain: Minecraft
   movement:
     allowDigging: false
@@ -65,6 +65,7 @@ agents:
   scout:
     enabled: true
     name: Scout
+    context: { agent: golem-scout }
     mission: |
       You are a scout. Your goal is to explore the world and keep gathering valuable
       materials: coal and anything better (copper, iron, gold, redstone, lapis,
@@ -95,6 +96,7 @@ agents:
   miner1: &miner
     enabled: true
     name: Miner1
+    context: { agent: golem-miner1 }
     mission: |
       You are a miner. Your goal is to keep gathering valuable materials: coal and
       anything better (copper, iron, gold, redstone, lapis, diamond, emerald and
@@ -121,10 +123,10 @@ agents:
     start:
       near: { x: -144, z: -336 }
       equipment: { stone_sword: 1, stone_pickaxe: 1, bread: 16 }
-  miner2: { <<: *miner, name: Miner2 }
-  miner3: { <<: *miner, name: Miner3 }
-  miner4: { <<: *miner, name: Miner4 }
-  miner5: { <<: *miner, name: Miner5 }
+  miner2: { <<: *miner, name: Miner2, context: { agent: golem-miner2 } }
+  miner3: { <<: *miner, name: Miner3, context: { agent: golem-miner3 } }
+  miner4: { <<: *miner, name: Miner4, context: { agent: golem-miner4 } }
+  miner5: { <<: *miner, name: Miner5, context: { agent: golem-miner5 } }
 
 # Only for an LLM endpoint that needs a key: an existing Secret in the namespace.
 apiKeySecret:

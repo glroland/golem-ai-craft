@@ -58,6 +58,8 @@ export function addAgent(values: string, mission: Entry): string {
   for (const field of PER_AGENT) {
     if (mission[field] !== undefined && !isDeepStrictEqual(mission[field], config[field])) entry[field] = mission[field]
   }
+  // Its own Split Brain identity, not the shared one.
+  if (config.context) entry.context = { agent: `golem-${key}` }
   const { before, body, after } = split(values)
   return assemble(before, [...body, block(key, entry)], after)
 }

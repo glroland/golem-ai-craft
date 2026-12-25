@@ -119,7 +119,8 @@ missing permission, it logs why and plays on without shared context until restar
 verification fails, point `NODE_EXTRA_CA_CERTS` at the CA certificate; do not turn it off.
 
 `deploy/run.sh` mounts the secret file named by the environment or `.env` (not by the mission file).
-In Kubernetes, `contextSecret.name` is an existing Secret with one `<agent>.secret` key per agent.
+In Kubernetes each agent has its own identity, `golem-<agent>` (`context.agent` in the values file;
+`make add-agent` sets it up). `contextSecret.name` is an existing Secret with one `<agent>.secret` key per agent.
 `make secret TO=ocp` (or `TO=k3s`) creates it as `split-brain-agents`; name every agent that uses it
 in `AGENTS`. Options are at `deploy/split-brain-secret.sh --help`.
 

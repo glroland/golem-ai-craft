@@ -42,6 +42,11 @@ test('removing an agent others copy from, or the last one, keeps the file valid'
   assert.equal(read(addAgent(none, { name: 'Scout', mission: 'Look.' })).agents.scout.name, 'Scout')
 })
 
+test('an added agent gets an identity of its own where context is shared', () => {
+  const shared = values.replace('  behavior: active\n', '  context: { domain: Minecraft }\n')
+  assert.equal(identities(addAgent(shared, { name: 'Al_fred', mission: 'x' }))['al-fred'], 'golem-al-fred')
+})
+
 test('each agent signs in as the shared name unless it has its own', () => {
   const yaml = 'config: { context: { agent: golem-dev } }\nagents:\n  a: { name: A }\n  b: { name: Bee, context: { agent: golem-2 } }\n'
   assert.deepEqual(identities(yaml), { a: 'golem-dev', b: 'golem-2' })
