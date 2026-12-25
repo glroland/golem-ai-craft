@@ -140,6 +140,17 @@ rconSecret:
   name: golem-rcon
   key: password
 
+# A web page per agent showing what it sees, with no sign-in: anyone who can reach it can watch.
+# Needs an image.tag built with the viewer (older builds ignore it). For first person or a
+# different distance, add "viewer: { firstPerson: true, viewDistance: 4 }" to config or an agent,
+# only with such an image.
+viewer:
+  enabled: true
+  port: 3007
+  # A Route per agent: https://golem-ai-craft-<agent>-<namespace>.apps.<cluster domain>
+  route:
+    enabled: true
+
 resources:
   requests:
     cpu: 100m

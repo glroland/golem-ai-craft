@@ -1,0 +1,41 @@
+{{- if .Values.viewer.enabled }}
+{{- range $key, $agent := .Values.agents }}
+{{- if ne $agent.enabled false }}
+{{- $ctx := dict "root" $ "release" $.Release.Name "key" $key "agent" $agent }}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "agent.fullname" $ctx }}
+  labels:
+    {{- include "agent.selector" $ctx | nindent 4 }}
+    app.kubernetes.io/managed-by: {{ $.Release.Service }}
+spec:
+  selector:
+    {{- include "agent.selector" $ctx | nindent 4 }}
+  ports:
+    - name: viewer
+      port: {{ $.Values.viewer.port }}
+      targetPort: viewer
+{{- if $.Values.viewer.route.enabled }}
+---
+apiVersion: route.openshift.io/v1
+kind: Route
+metadata:
+  name: {{ include "agent.fullname" $ctx }}
+  labels:
+    {{- include "agent.selector" $ctx | nindent 4 }}
+    app.kubernetes.io/managed-by: {{ $.Release.Service }}
+spec:
+  to:
+    kind: Service
+    name: {{ include "agent.fullname" $ctx }}
+  port:
+    targetPort: viewer
+  tls:
+    termination: edge
+    insecureEdgeTerminationPolicy: Redirect
+{{- end }}
+{{- end }}
+{{- end }}
+{{- end }}

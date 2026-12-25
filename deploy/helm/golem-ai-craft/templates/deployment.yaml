@@ -38,8 +38,17 @@ spec:
         - name: agent
           image: "{{ $.Values.image.repository }}:{{ $.Values.image.tag }}"
           imagePullPolicy: {{ $.Values.image.pullPolicy }}
-          {{- if or $.Values.apiKeySecret.name $.Values.rconSecret.name }}
+          {{- if $.Values.viewer.enabled }}
+          ports:
+            - name: viewer
+              containerPort: {{ $.Values.viewer.port }}
+          {{- end }}
+          {{- if or $.Values.apiKeySecret.name $.Values.rconSecret.name $.Values.viewer.enabled }}
           env:
+            {{- if $.Values.viewer.enabled }}
+            - name: VIEWER_PORT
+              value: {{ $.Values.viewer.port | quote }}
+            {{- end }}
             {{- with $.Values.apiKeySecret }}
             {{- if .name }}
             - name: LLM_API_KEY

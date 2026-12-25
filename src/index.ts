@@ -19,6 +19,7 @@ import { rescue, StuckDetector } from './rescue.ts'
 import { disguiseCommand, startCommands } from './start.ts'
 import { deathReport, selfDefense } from './survival.ts'
 import { playerCommand, teleport, type Teleport } from './teleport.ts'
+import { startViewer } from './viewer.ts'
 
 const path = process.argv[2]
 if (!path) {
@@ -288,6 +289,13 @@ bot.once('spawn', async () => {
   console.log(`${config.name} joined ${config.server.host}:${config.server.port} (${bot.version})`)
   await applyStart(bot)
   if (shutdown.signal.aborted) return
+  if (config.viewer) {
+    try {
+      shutdown.signal.addEventListener('abort', startViewer(bot, config.viewer))
+    } catch (error) {
+      console.error(`[viewer] ${(error as Error).message}`)
+    }
+  }
   shaft = createShaft()
   await shaft.load().catch((error) => console.error('[mine]', (error as Error).message))
   builder = createBuilder()

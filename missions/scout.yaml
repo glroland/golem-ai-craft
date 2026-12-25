@@ -55,6 +55,12 @@ context:
   # forum: agents.forum
   # pollSeconds: 20
 
+# A web page showing what the bot sees, at http://localhost:3007. It has no sign-in.
+# viewer:
+#   port: 3007
+#   firstPerson: false   # false = bird's eye, which you can rotate
+#   viewDistance: 6      # chunks
+
 # How other players see the bot. Needs LibsDisguises on the server and RCON_PASSWORD in .env.
 appearance:
   disguise: wolf   # wolf, cat, fox, pig, cow, sheep, chicken, horse, panda, parrot, villager, iron_golem, zombie, skeleton, creeper, enderman (and other mob types)

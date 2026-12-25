@@ -58,6 +58,10 @@ Behavior that spans files:
   where the facts happen (tools, `MineShaft`, death and kill tracking) and digested into the status
   message. A change to a document is reapplied to the latest text after a conflict, so it must
   derive from what it is given. Record new facts this way, not as forum posts.
+- **Viewer** (`src/viewer.ts`): our own server for prismarine-viewer's page, which only draws up to
+  1.21.4 and y 0-255, so blocks are translated and positions lifted on the way out. Its bundled
+  worker is patched when served. Kubernetes and `run.sh` turn it on with `VIEWER_PORT`, which older
+  images ignore.
 - Chat output goes through `toChatLines`, which strips leading `/` so the model cannot run server
   commands.
 

@@ -5,12 +5,19 @@ WORKDIR /app
 ENV NODE_ENV=production
 
 COPY package.json package-lock.json ./
-RUN npm ci --omit=dev && npm cache clean --force
+# The viewer's page draws 1.21.4 blocks and 1.16.4 mobs; the other versions are some 250 MB, so they
+# go in the same layer that installed them.
+RUN npm ci --omit=dev && npm cache clean --force \
+ && cd node_modules/prismarine-viewer/public \
+ && find textures blocksStates -mindepth 1 -maxdepth 1 ! -name '1.21.4*' ! -name '1.16.4' -exec rm -rf {} +
 
 COPY src ./src
 
 # Numeric so Kubernetes can verify it is not root (1000 is the "node" user).
 USER 1000
+
+# The viewer, when VIEWER_PORT or the mission file turns it on.
+EXPOSE 3007
 
 # The mission file is mounted here at run time (read-only).
 CMD ["node", "--import", "tsx", "src/index.ts", "/app/mission.yaml"]

@@ -43,6 +43,21 @@ For the `evolved` k3s node, which cannot reach the registry, `make deploy-k3s` l
 from Jenkins over SSH and then runs Helm (options are at the top of `deploy/deploy-k3s.sh`). Use
 it instead of the k3s Argo app, not together with it.
 
+### Watching an agent
+
+With `viewer.enabled` in the values file, each agent serves a page showing what it sees, using
+[prismarine-viewer](https://github.com/PrismarineJS/prismarine-viewer). On OpenShift each has a
+Route (`oc get routes -n golem-ai-craft`); elsewhere, `kubectl port-forward
+svc/golem-ai-craft-scout 3007`. `deploy/run.sh up` serves it at http://localhost:3007 (give a second
+agent another `VIEWER_PORT`), and a local run does with a `viewer:` block in the mission file.
+
+**There is no sign-in:** anyone who can reach a Route sees the agent's surroundings and nearby
+players. It cannot control the bot. Set `viewer.route.enabled: false` to remove the Routes.
+
+It needs an image built with the viewer. It draws blocks as Minecraft 1.21.4 does (newer ones show
+as stone, or not at all if they are plants or decorations), from y -64 to 191, and not chests and
+some other block entities.
+
 To add or remove an agent in both values files (`deploy/agent.ts --help` has the options):
 
     make add-agent AGENT=Miner6 FROM=miner1   # from missions/miner6.yaml, cloned from FROM if missing

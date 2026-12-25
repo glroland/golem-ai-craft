@@ -12,7 +12,8 @@ usage: deploy/run.sh [up|build|logs|down] [agent]
   down   stop and remove the agent
 
 agent is the name of a mission file, missions/<agent>.yaml (default: scout).
-Environment: ENGINE=podman|docker, IMAGE=<name:tag>. Keys are read from .env.
+Environment: ENGINE=podman|docker, IMAGE=<name:tag>, VIEWER_PORT=<port> (default 3007).
+Keys are read from .env.
 USAGE
 }
 
@@ -75,12 +76,17 @@ up() {
     # Rootless Podman: make the container user the owner of the file.
     [[ "$(basename "$engine")" != podman ]] || mount+=(--userns=keep-id:uid=1000,gid=1000)
   fi
+  # The viewer, on this machine only. Give each agent its own VIEWER_PORT.
+  local viewer
+  viewer="$(setting VIEWER_PORT)"
+  viewer="${viewer:-3007}"
   "$engine" run -d --name "$name" --restart unless-stopped \
+    -e VIEWER_PORT=3007 -p "127.0.0.1:$viewer:3007" \
     --read-only --tmpfs /tmp --cap-drop ALL --security-opt no-new-privileges \
     ${env[@]+"${env[@]}"} ${mount[@]+"${mount[@]}"} \
     -v "$mission:/app/mission.yaml:ro,Z" \
     "$image" >/dev/null
-  echo "started $name. Follow it with: deploy/run.sh logs $agent"
+  echo "started $name. Follow it with: deploy/run.sh logs $agent; view it at http://localhost:$viewer"
 }
 
 case "$command" in

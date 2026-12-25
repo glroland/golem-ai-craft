@@ -53,6 +53,13 @@ const build = z.strictObject({
   blocksPerSecond: z.number().int().min(1).max(50).default(8),
 })
 
+/** A web page showing what the agent sees. Off unless present, here or as VIEWER_PORT. */
+const viewer = z.strictObject({
+  port: z.number().int().min(1).max(65535).default(3007),
+  firstPerson: z.boolean().default(false),
+  viewDistance: z.number().int().min(1).max(12).default(6), // chunks
+})
+
 /** Environment variables that replace settings in the mission file's "context" block. */
 const CONTEXT_ENV = {
   SPLIT_BRAIN_URL: 'url',
@@ -124,6 +131,7 @@ const fields = z.strictObject({
     idleSeconds: z.number().positive().default(15),
   }).prefault({}),
   context: context.optional(), // off unless present
+  viewer: viewer.optional(),
   movement: z.strictObject({
     allowDigging: z.boolean().default(false),
     allowPlacing: z.boolean().default(false),
@@ -161,13 +169,15 @@ type Env = Record<string, string | undefined>
 
 /**
  * Parse once at startup. The result is frozen: the mission cannot change while the agent runs.
- * "env" can replace shared context settings; it is applied before validation.
+ * "env" can replace shared context and viewer settings; it is applied before validation.
  */
 export function parseConfig(source: string, env: Env = {}): Config {
   const raw = parse(source)
   if (raw?.context) {
     for (const [name, key] of Object.entries(CONTEXT_ENV)) if (env[name]) raw.context[key] = env[name]
   }
+  // Set by the container deployments, so that older images just ignore it.
+  if (raw && env.VIEWER_PORT) raw.viewer = { ...raw.viewer, port: Number(env.VIEWER_PORT) }
   return deepFreeze(schema.parse(raw))
 }
 
