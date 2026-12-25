@@ -4,7 +4,7 @@
  */
 import { describeArea, inArea } from './area.ts'
 import type { Config } from './config.ts'
-import { locatePlayer, type Console } from './players.ts'
+import { locatePlayer, locateVillage, type Console } from './players.ts'
 
 /** Failures within this distance of each other count as the same place. */
 const SAME_PLACE = 4
@@ -48,8 +48,8 @@ export class StuckDetector {
 }
 
 /**
- * Teleport the agent to its home, or else to an operator who is online. Returns where it went, or
- * throws saying why it could not.
+ * Teleport the agent to its home, or else to the nearest village, or else to an operator who is
+ * online. Returns where it went, or throws saying why it could not.
  */
 export async function rescue(config: Config, run: Console, online: string[]): Promise<string> {
   const home = config.rescue.home ?? config.start?.position
@@ -62,6 +62,14 @@ export async function rescue(config: Config, run: Console, online: string[]): Pr
     await send(`execute in minecraft:overworld run tp ${config.name} ${home.x} ${home.y} ${home.z}`)
     return `home (${home.x}, ${home.y}, ${home.z})`
   }
+  const village = await locateVillage(run, config.name)
+  // Villages come without a height, so the server is left to find the surface.
+  if (village && inArea(config.area, { ...village, y: config.area?.min.y ?? config.area?.max.y ?? 0 })) {
+    const { x, z } = village
+    const [reply = ''] = await run([`execute in minecraft:overworld run spreadplayers ${x} ${z} 0 16 false ${config.name}`])
+    // It can fail, such as over water; then an operator will have to do.
+    if (reply.startsWith('Spread ')) return `the village at x=${x}, z=${z}`
+  }
   for (const player of config.chat.operators.filter((name) => online.includes(name))) {
     const at = await locatePlayer(run, player)
     if (!at || !inArea(config.area, at)) continue
@@ -69,5 +77,5 @@ export async function rescue(config: Config, run: Console, online: string[]): Pr
     return player
   }
   const where = config.area ? ` inside my area (${describeArea(config.area)})` : ''
-  throw new Error(`no rescue.home is set and no operator is online${where}`)
+  throw new Error(`no rescue.home is set, and there is no village or online operator to go to${where}`)
 }

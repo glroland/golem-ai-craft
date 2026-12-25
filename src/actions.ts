@@ -10,6 +10,7 @@ import type { Knowledge } from './knowledge.ts'
 import type { MineShaft } from './mine.ts'
 import { locatePlayer, locateVillage, type Console, type Location } from './players.ts'
 import { describeRecipes } from './recipes.ts'
+import { equipSword } from './survival.ts'
 import { defineTool, type Tool } from './tools.ts'
 
 const { goals, Movements } = pathfinderPkg
@@ -106,6 +107,7 @@ export function minecraftTools(
   }
 
   async function walk(goal: InstanceType<typeof goals.Goal>, signal: AbortSignal) {
+    if (bot.isSleeping) await bot.wake()
     const cancel = () => bot.pathfinder.setGoal(null)
     signal.addEventListener('abort', cancel, { once: true })
     let last = bot.entity.position.clone()
@@ -641,13 +643,78 @@ export function minecraftTools(
       },
     }),
     defineTool({
+      name: 'sleep',
+      description:
+        'Sleep in a bed within 32 blocks, at night or in a thunderstorm. Also sets where you respawn. Call again to stay in bed.',
+      input: z.object({}),
+      run: async (_, signal) => {
+        if (!bot.isSleeping) {
+          const beds = findBlocks(blockIds('bed'), 32, 16)
+          if (!beds.length) throw new Error('no bed within 32 blocks; villages have them')
+          let why = 'every bed is taken'
+          for (const p of beds) {
+            const bed = bot.blockAt(p)!
+            if (bed.getProperties().occupied === true) continue
+            try {
+              await walk(new goals.GoalNear(p.x, p.y, p.z, 2), signal)
+              await bot.sleep(bed)
+              break
+            } catch (error) {
+              signal.throwIfAborted()
+              why = (error as Error).message
+            }
+          }
+          if (!bot.isSleeping) throw new Error(`could not sleep: ${why}`)
+        }
+        // The night only passes if enough players sleep, so report back before the action times out.
+        try {
+          for (let i = 0; i < 120 && bot.isSleeping; i++) await sleep(500, undefined, { signal })
+        } catch (error) {
+          if (bot.isSleeping) await bot.wake().catch(() => {})
+          throw error
+        }
+        return bot.isSleeping ? 'Still in bed. Call sleep again to stay until morning.' : 'Woke up.'
+      },
+    }),
+    defineTool({
+      name: 'pick_up_items',
+      description: 'Pick up items lying on the ground, here or around "position" (such as where you died).',
+      input: z.object({ position: coord.optional(), radius: z.number().int().min(1).max(16).default(8) }),
+      run: async ({ position, radius }, signal) => {
+        const centre = position ? new Vec3(position.x, position.y, position.z) : bot.entity.position.clone()
+        requireInside(centre, at(centre))
+        if (position) await walk(new goals.GoalNear(centre.x, centre.y, centre.z, 2), signal)
+        const carried = () => {
+          const totals = new Map<string, number>()
+          for (const i of bot.inventory.items()) totals.set(i.name, (totals.get(i.name) ?? 0) + i.count)
+          return totals
+        }
+        const before = carried()
+        const tried = new Set<number>()
+        const lying = () => bot.nearestEntity((e) =>
+          e.name === 'item' && !tried.has(e.id) && e.position.distanceTo(centre) <= radius && inArea(area, e.position))
+        for (let drop = lying(); drop && tried.size < 40; drop = lying()) {
+          tried.add(drop.id)
+          await walk(new goals.GoalBlock(drop.position.x, drop.position.y, drop.position.z), signal)
+            .catch(() => signal.throwIfAborted())
+          await sleep(600, undefined, { signal })
+        }
+        const got = [...carried()]
+          .map(([name, n]) => ({ name, count: n - (before.get(name) ?? 0) }))
+          .filter((i) => i.count > 0)
+        const left = [...tried].filter((id) => bot.entities[id]).length
+        return `Picked up ${got.length ? listItems(got) : 'nothing'}.${left ? ` ${left} could not be reached or carried.` : ''}`
+      },
+    }),
+    defineTool({
       name: 'attack_mob',
-      description: 'Fight the nearest mob of a type (not players) until it is gone.',
+      description: 'Fight the nearest mob of a type (not players) until it is gone, with your best sword.',
       input: z.object({ mob: z.string() }),
       run: async ({ mob }, signal) => {
         const target = bot.nearestEntity((e) => e.type !== 'player' && e.name === mob)
         if (!target || target.position.distanceTo(bot.entity.position) > 24) throw new Error(`no ${mob} nearby`)
         requireInside(target.position, `the ${mob}`)
+        await equipSword(bot)
         bot.pathfinder.setGoal(new goals.GoalFollow(target, 2), true)
         try {
           while (bot.entities[target.id]) {

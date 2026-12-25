@@ -24,7 +24,7 @@ const rescue = z.strictObject({
   enabled: z.boolean().default(true),
   /** Walks to this many different places must fail from one spot. */
   afterFailures: z.number().int().min(2).default(3),
-  /** Where to go, in the overworld. Default: start.position, else an online operator. */
+  /** Where to go, in the overworld. Default: start.position, else the nearest village, else an online operator. */
   home: z.strictObject({ x: z.number().int(), y: z.number().int(), z: z.number().int() }).optional(),
 })
 

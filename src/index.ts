@@ -16,6 +16,7 @@ import { consoleStore, memoryStore, MineShaft, type Direction } from './mine.ts'
 import { rcon } from './rcon.ts'
 import { rescue, StuckDetector } from './rescue.ts'
 import { disguiseCommand, startCommands } from './start.ts'
+import { deathReport, selfDefense } from './survival.ts'
 import { playerCommand, teleport, type Teleport } from './teleport.ts'
 
 const path = process.argv[2]
@@ -157,8 +158,12 @@ async function onDeath() {
     ...(died - attacker.at < 10_000 ? [`Last hurt by: ${attacker.name}.`] : []),
     `Last actions: ${agent?.recentActions().join(' | ') || 'none'}.`,
   ].join(' ')
-  // The server's death message may arrive just before or after.
+  // The server's death message may arrive just before or after, as may the respawned inventory.
   await sleep(2000)
+  // A walk under way was planned from where the bot died.
+  bot.pathfinder.setGoal(null)
+  agent?.resume()
+  inbox.push({ source: 'game', text: deathReport(position, dimension, bot.inventory.items()) })
   const message = Math.abs(deathMessage.at - died) < 5000 ? deathMessage.text : `${config.name} died (cause unknown)`
   await knowledge?.death({ message, position, dimension, circumstances }, complete, shutdown.signal)
 }
@@ -241,17 +246,24 @@ function onPlayerMessage(username: string, text: string, whisper: boolean) {
 
 bot.on('chat', (username, message) => onPlayerMessage(username, message, false))
 bot.on('whisper', (username, message) => onPlayerMessage(username, message, true))
-bot.on('death', () => {
-  inbox.push({ source: 'game', text: 'You died and will respawn. Your inventory may be lost.' })
-  void onDeath()
-})
+bot.on('death', () => void onDeath())
 bot.on('message', (message) => {
   const text = message.toString()
   // Only the server sends "death." messages; a player cannot fake one in chat.
   if (message.translate?.startsWith('death.') && text.startsWith(`${config.name} `)) deathMessage = { text, at: Date.now() }
 })
+const defend = selfDefense(bot)
+let warned = 0
+
 bot.on('entityHurt', (entity, source) => {
-  if (entity === bot.entity && source) attacker = { name: source.username ?? source.name ?? 'unknown', at: Date.now() }
+  if (entity !== bot.entity || !source) return
+  attacker = { name: source.username ?? source.name ?? 'unknown', at: Date.now() }
+  if (!HOSTILE_MOBS.includes(source.name ?? '')) return
+  void defend(source).catch((error) => console.warn(`[defend] ${(error as Error).message}`))
+  // Now and then, not on every hit, so the model can chase it off or get away.
+  if (Date.now() - warned < 15_000) return
+  warned = Date.now()
+  inbox.push({ source: 'game', text: `A ${source.name} is attacking you (health ${bot.health}/20). Fight it with attack_mob or get away.` })
 })
 
 // Every spawn, not just the first: the server may drop a disguise on death.

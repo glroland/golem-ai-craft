@@ -110,8 +110,8 @@ With the server console password, the model can also look up where any online pl
 ## Getting unstuck
 
 When walks to three different places fail from the same spot, code (not the model) teleports the
-agent to `rescue.home`, else `start.position`, else an operator who is online, and whispers the
-operators. It needs the server console password, and waits five minutes before trying again.
+agent to `rescue.home`, else `start.position`, else the surface of the nearest village, else an operator who
+is online, and whispers the operators. It needs the server console password, and waits five minutes before trying again.
 
 ```yaml
 rescue:
@@ -155,6 +155,13 @@ The disguise is applied over the server console each time the agent spawns, so i
 as for `start` above. The server's reply is logged with `[appearance]`. It changes looks only: for
 a bot that also acts like a dog, say so in its `mission`. Removing the block does not remove a
 disguise the server has kept; run `undisguiseplayer <name>` in the console.
+
+## Survival
+
+The `sleep` tool uses a bed within 32 blocks and `pick_up_items` collects what is on the ground, such
+as after a death; the model decides when, so say so in the `mission`. Code, not the model, hits back
+with the best sword carried when a hostile mob in reach hurts the agent, and tells the model where it
+died and whether the server let it keep its items.
 
 ## Idle tasks
 
@@ -207,6 +214,7 @@ away from stone buildings. Leave `movement.allowDigging` off, or walking will tu
     src/start.ts    start position and equipment, sent over RCON (rcon.ts)
     src/recipes.ts  crafting and smelting recipe lookup
     src/rescue.ts   notices a trapped agent and teleports it out
+    src/survival.ts self-defense and the report after a death
     src/players.ts  player location lookups
     src/teleport.ts in-game teleport commands
     src/inbox.ts    event queue

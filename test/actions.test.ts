@@ -135,3 +135,41 @@ test('collect_blocks takes only logs, and only from trees', async () => {
   // No leaves anywhere: these logs are somebody's wall.
   assert.match(await run('collect_blocks', { block: 'oak_log' }), /Mined 0\/1/)
 })
+
+test('sleep needs a bed, and walking wakes the bot', async () => {
+  const { bot, run } = fakeBot('red_bed', [], {})
+  assert.match(await run('sleep', {}), /^Error: no bed within 32 blocks/)
+
+  let woken = 0
+  Object.assign(bot, {
+    findBlocks: () => [new Vec3(2, 64, 0)],
+    blockAt: () => ({ name: 'red_bed', getProperties: () => ({ occupied: false }) }),
+    // Night passes at once.
+    sleep: async () => {},
+    wake: async () => void woken++,
+    isSleeping: true,
+  })
+  await run('go_to', { x: 5, y: 64, z: 0 })
+  assert.equal(woken, 1)
+})
+
+test('pick_up_items walks to the items around a spot and reports what it got', async () => {
+  const carried: Stack[] = []
+  const { bot, run } = fakeBot('stone', carried, {})
+  const drop = { id: 7, name: 'item', position: new Vec3(31, 64, 0) }
+  const entities: Record<number, typeof drop> = { 7: drop }
+  Object.assign(bot, {
+    entities,
+    nearestEntity: (match: (e: typeof drop) => boolean) => Object.values(entities).find(match) ?? null,
+  })
+  const walk = bot.pathfinder.goto
+  bot.pathfinder.goto = async (goal) => {
+    await walk(goal)
+    if (goal.x === 31 && entities[7]) {
+      delete entities[7]
+      carried.push(stack('coal', 4))
+    }
+  }
+
+  assert.equal(await run('pick_up_items', { position: { x: 30, y: 64, z: 0 } }), 'Picked up coal×4.')
+})

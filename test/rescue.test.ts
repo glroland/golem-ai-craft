@@ -25,7 +25,7 @@ test('stuck means several targets failing from one spot, and is not repeated at 
   assert.equal(fail(0, 'd'), true)
 })
 
-test('rescue goes home, or else to an online operator', async () => {
+test('rescue goes home, or else to a village, or else to an online operator', async () => {
   const sent: string[] = []
   const run = async (commands: string[]) => {
     sent.push(...commands)
@@ -39,9 +39,20 @@ test('rescue goes home, or else to an online operator', async () => {
   assert.equal(await rescue(config(), run, ['eve', 'alex']), 'alex')
   assert.equal(sent.at(-1), 'tp Scout alex')
 
-  await assert.rejects(rescue(config(), run, ['eve']), /no operator is online/)
+  await assert.rejects(rescue(config(), run, ['eve']), /no village or online operator/)
+
+  const nearVillage = async (commands: string[]) => {
+    sent.push(...commands)
+    return commands.map((c) => c.includes('locate') ? 'The nearest #minecraft:village (minecraft:village_plains) is at [120, ~, -40] (9 blocks away)'
+      : c.includes('spreadplayers') ? 'Spread 1 entity/entities around 120, -40' : 'No entity was found')
+  }
+  sent.length = 0
+  assert.equal(await rescue(config(), nearVillage, ['alex']), 'the village at x=120, z=-40')
+  assert.equal(sent.at(-1), 'execute in minecraft:overworld run spreadplayers 120 -40 0 16 false Scout')
+  const small = config('area: { min: { x: -1, z: -1 }, max: { x: 1, z: 1 } }')
+  await assert.rejects(rescue(small, nearVillage, []), /inside my area/)
   const boxed = config('area: { min: { x: -1, z: -1 }, max: { x: 1, z: 1 } }')
   await assert.rejects(rescue(boxed, run, ['alex']), /inside my area/)
-  await assert.rejects(rescue(config(), async () => ['No entity was found'], ['alex']), /no operator/)
+  await assert.rejects(rescue(config(), async () => ['No entity was found'], ['alex']), /online operator/)
   assert.throws(() => config('area: { min: { x: 0, z: 0 }, max: { x: 1, z: 1 } }\nrescue: { home: { x: 9, y: 1, z: 0 } }'))
 })
