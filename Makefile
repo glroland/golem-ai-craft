@@ -2,6 +2,7 @@ AGENT  ?= scout
 ENV    ?= ocp
 SERVER ?= evolved.home.glroland.com:25565
 TO     ?= local
+FROM   ?= scout
 AGENTS ?= golem-dev
 MISSION = missions/$(AGENT).yaml
 # Logs and temporary files from local dev and test runs.
@@ -10,7 +11,7 @@ TMP    = $(TARGET)/tmp
 LOGS   = $(TARGET)/logs
 
 .DEFAULT_GOAL := help
-.PHONY: help install run ping new test typecheck check clean secret image up logs down chart deploy-k3s
+.PHONY: add-agent remove-agent help install run ping new test typecheck check clean secret image up logs down chart deploy-k3s
 
 help: ## Show this help
 	@grep -E '^[a-z0-9-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  make %-10s %s\n", $$1, $$2}'
@@ -49,6 +50,14 @@ typecheck: $(TMP) node_modules ## Type check
 	@npm run --silent typecheck
 
 check: typecheck test ## Type check and test
+
+add-agent: node_modules ## Add an agent to the Helm values (AGENT=name FROM=scout)
+	@test "$(origin AGENT)" != file || { echo "name the agent: make add-agent AGENT=name"; exit 1; }
+	@node --import tsx deploy/agent.ts add $(AGENT) --from $(FROM)
+
+remove-agent: node_modules ## Remove an agent from the Helm values (AGENT=name)
+	@test "$(origin AGENT)" != file || { echo "name the agent: make remove-agent AGENT=name"; exit 1; }
+	@node --import tsx deploy/agent.ts remove $(AGENT)
 
 secret: ## Set up Split Brain agent secrets (TO=local|ocp|k3s AGENTS="golem-dev")
 	@deploy/split-brain-secret.sh $(TO) $(AGENTS)

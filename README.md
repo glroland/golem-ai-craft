@@ -43,6 +43,15 @@ For the `evolved` k3s node, which cannot reach the registry, `make deploy-k3s` l
 from Jenkins over SSH and then runs Helm (options are at the top of `deploy/deploy-k3s.sh`). Use
 it instead of the k3s Argo app, not together with it.
 
+To add or remove an agent in both values files (`deploy/agent.ts --help` has the options):
+
+    make add-agent AGENT=Miner6 FROM=miner1   # from missions/miner6.yaml, cloned from FROM if missing
+    make remove-agent AGENT=Miner6            # keeps the mission file
+
+`add` takes the mission, behavior, area, start, appearance, idle and rescue settings from the mission
+file. Everything else comes from the shared `config:` block. To apply later edits to a mission file,
+remove the agent and add it again.
+
 Changing a mission restarts that agent. Set `enabled: false` to stop one; a manual scale is undone by Argo CD.
 
 ## Shared context
