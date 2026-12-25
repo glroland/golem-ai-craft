@@ -42,12 +42,12 @@ config:
   autonomy:
     enabled: true
     idleSeconds: 15
-  # Shared context between agents. Uncomment once image.tag is a build that supports it
-  # (older builds refuse to start on an unknown key), and set contextSecret below.
-  # context:
-  #   url: https://evolved.home.glroland.com/split-brain
-  #   agent: golem-dev   # set per agent if each has its own
-  #   domain: Minecraft
+  # Shared context and fleet knowledge. image.tag must be a build that supports it (older builds
+  # refuse to start on an unknown key); without contextSecret below, agents play on without it.
+  context:
+    url: https://evolved.home.glroland.com/split-brain
+    agent: golem-dev   # set per agent if each has its own
+    domain: Minecraft
   movement:
     allowDigging: false
     allowPlacing: false
@@ -80,11 +80,11 @@ apiKeySecret:
 # The shared context's client secrets: an existing Secret in the namespace with a
 # "<context.agent>.secret" key for each agent that has a context block.
 contextSecret:
-  name: ""
+  name: split-brain-agents
 
 # The server's RCON password, for mine records, "start", "appearance" and teleports: an existing Secret in the namespace.
 rconSecret:
-  name: ""
+  name: golem-rcon
   key: password
 
 resources:
