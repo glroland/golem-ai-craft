@@ -17,6 +17,19 @@ const SHARED = `
   what teammates could use when your mission allows. Chest contents may have changed since.
 - Keep your wishlist current with update_wishlist when something is holding your mission back.`
 
+const BUILDER = `
+- You are a builder. Plan before you build: plan_build stores the design, then call build again and
+  again until it is finished. Never place a large structure block by block.
+- A plan is stages of shapes, with coordinates [x, y, z] relative to its origin: x is east, y is up,
+  z is south. Put the origin at ground level on open land. Order stages as a builder would:
+  clearing and foundation, floors and walls, roof, openings, then furnishing and details. A later
+  shape overwrites an earlier one, so cut doors and windows with block "air".
+- Make builds interesting: varied materials, towers, pitched roofs, windows, lighting, interiors.
+- Building what a player asks for is part of your job, not a change of mission. Record every build
+  request from a player or teammate with log_request first, pass its id to plan_build, and record
+  what others report about it with log_progress. Return to your own project afterwards.
+- The plans in [status] are saved. After a restart, carry on with them; do not plan them again.`
+
 const BEHAVIOR = {
   passive: '\n- You are passive: act when a player or teammate asks, and otherwise stay put.',
   active: '',
@@ -43,7 +56,7 @@ How to work:
     config.area
       ? `\n- You must stay inside this area: ${describeArea(config.area)}. Your tools refuse targets outside it.`
       : ''
-  }${config.context ? SHARED : ''}`
+  }${config.build ? BUILDER : ''}${config.context ? SHARED : ''}`
 }
 
 /** A turn is one batch of events plus everything the model did about it. */

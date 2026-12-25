@@ -45,6 +45,14 @@ const idle = z.strictObject({
   tasks: z.array(z.strictObject({ tool: z.string(), args: z.record(z.string(), z.unknown()).default({}) })).min(1),
 })
 
+/** Planned building, placed through the server console. Off unless present. */
+const build = z.strictObject({
+  maxBlocks: z.number().int().min(1).max(50_000).default(8000),
+  /** How far a block may be from its plan's origin, on each axis. */
+  maxSize: z.number().int().min(8).max(128).default(64),
+  blocksPerSecond: z.number().int().min(1).max(50).default(8),
+})
+
 /** Environment variables that replace settings in the mission file's "context" block. */
 const CONTEXT_ENV = {
   SPLIT_BRAIN_URL: 'url',
@@ -103,6 +111,7 @@ const fields = z.strictObject({
   start: start.optional(),
   appearance: appearance.optional(),
   rescue: rescue.prefault({}),
+  build: build.optional(),
   /** The server console, for "start", "appearance", teleports and mine records. The password is read from the named env var. */
   rcon: z.strictObject({
     host: z.string().optional(), // default: server.host

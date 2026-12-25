@@ -21,7 +21,7 @@ add     Writes NAME into the values files (both unless --env) from missions/<nam
 remove  Takes NAME out of the values files. The mission file is kept.`
 
 /** What belongs to one agent. The rest, such as server and LLM, comes from the shared "config". */
-const PER_AGENT = ['mission', 'behavior', 'area', 'start', 'appearance', 'idle', 'rescue']
+const PER_AGENT = ['mission', 'behavior', 'area', 'start', 'appearance', 'idle', 'rescue', 'build']
 
 type Entry = Record<string, unknown>
 type Values = { config: Entry; agents?: Record<string, Entry> | null }

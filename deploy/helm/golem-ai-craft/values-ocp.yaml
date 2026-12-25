@@ -35,6 +35,8 @@ config:
   # How others see the agent, usually set per agent. Needs rconSecret below and LibsDisguises.
   # appearance:
   #   disguise: wolf
+  # Planned building through the server console, usually set per agent. Needs rconSecret below.
+  # build: { maxBlocks: 8000, maxSize: 64, blocksPerSecond: 8 }
   # Work done without the model while you are away, usually set per agent. See README.md.
   # idle:
   #   tasks:

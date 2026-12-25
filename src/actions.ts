@@ -4,6 +4,7 @@ import pathfinderPkg from 'mineflayer-pathfinder'
 import { Vec3 } from 'vec3'
 import { z } from 'zod'
 import { describeArea, inArea, stepPenalty, type Area } from './area.ts'
+import type { Builder } from './build.ts'
 import { toChatLines } from './chat.ts'
 import type { Config } from './config.ts'
 import type { Knowledge } from './knowledge.ts'
@@ -25,12 +26,26 @@ const CONTAINERS = ['chest', 'trapped_chest', 'barrel']
 const FUELS: [RegExp, number][] = [[/^(coal|charcoal)$/, 8], [/_planks$/, 1.5], [/_(log|wood)$/, 1.5], [/^stick$/, 0.5]]
 const fuelValue = (name: string) => FUELS.find(([pattern]) => pattern.test(name))?.[1]
 
+/** A log with natural leaves above it, as opposed to one somebody built with. */
+export function isTree(bot: Bot, log: Vec3): boolean {
+  for (let dy = 0; dy <= 8; dy++) {
+    for (let dx = -2; dx <= 2; dx++) {
+      for (let dz = -2; dz <= 2; dz++) {
+        const block = bot.blockAt(log.offset(dx, dy, dz))
+        if (block?.name.endsWith('_leaves') && block.getProperties().persistent === false) return true
+      }
+    }
+  }
+  return false
+}
+
 /** Tools bound to one bot connection. Call after spawn. */
 export function minecraftTools(
   bot: Bot, movement: Config['movement'], area?: Area, mine?: MineShaft, run?: Console,
   /** Told how each walk ended, to notice when the bot is trapped. */
   onWalk?: (arrived: boolean, target: string) => void,
   knowledge?: Knowledge,
+  builder?: Builder,
 ): Tool[] {
   const movements = new Movements(bot)
   // Parkour jumps are planned that the bot cannot make, leaving it stuck in place.
@@ -78,18 +93,6 @@ export function minecraftTools(
     if (!area) return bot.findBlock({ matching: ids, maxDistance: 32 })
     const p = findBlocks(ids, 32, 1)[0]
     return p ? bot.blockAt(p) : null
-  }
-  /** A log with natural leaves above it, as opposed to one somebody built with. */
-  const isTree = (log: Vec3) => {
-    for (let dy = 0; dy <= 8; dy++) {
-      for (let dx = -2; dx <= 2; dx++) {
-        for (let dz = -2; dz <= 2; dz++) {
-          const block = bot.blockAt(log.offset(dx, dy, dz))
-          if (block?.name.endsWith('_leaves') && block.getProperties().persistent === false) return true
-        }
-      }
-    }
-    return false
   }
   const inInventory = (name: string) => {
     const item = bot.inventory.items().find((i) => i.name === name)
@@ -388,7 +391,7 @@ export function minecraftTools(
         try {
           while (mined < count && failures < 5) {
             const p = findBlocks(ids, 48, 64)
-              .find((c) => !unreachable.has(c.toString()) && isTree(c))
+              .find((c) => !unreachable.has(c.toString()) && isTree(bot, c))
             if (!p) break
             try {
               await walk(new goals.GoalLookAtBlock(p, bot.world), signal)
@@ -432,6 +435,7 @@ export function minecraftTools(
           run: ({ steps }, signal) => mine.dig(steps, walk, signal),
         })]
       : []),
+    ...(builder ? builder.tools(walk) : []),
     defineTool({
       name: 'recipe',
       description: 'Look up how to craft or smelt an item, and what smelting it makes.',

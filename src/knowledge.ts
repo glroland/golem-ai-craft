@@ -31,7 +31,14 @@ const DEATHS_KEPT = 30
 const CONFLICT = /edit conflict|out of date|changed after you read|: Conflict:/i
 
 type Point = { x: number; y: number; z: number }
-type Sections = Map<string, string[]>
+export type Sections = Map<string, string[]>
+
+/** Markdown documents that agents keep. "change" may be applied again, so it must work from what it is given. */
+export interface Documents {
+  read(path: string): Promise<string | undefined>
+  /** Returning nothing leaves the document as it is. */
+  write(path: string, title: string, change: (body: string | undefined) => string | undefined): Promise<void>
+}
 
 export interface Death {
   message: string
@@ -41,12 +48,12 @@ export interface Death {
   circumstances: string
 }
 
-const oneLine = (text: string, max = 300) => text.replace(/\s+/g, ' ').trim().slice(0, max)
+export const oneLine = (text: string, max = 300) => text.replace(/\s+/g, ' ').trim().slice(0, max)
 const spot = (p: Point) => `(${Math.floor(p.x)}, ${Math.floor(p.y)}, ${Math.floor(p.z)})`
 const tally = (items: Iterable<[string, number]>) => [...items].map(([name, n]) => `${name}×${n}`).join(', ')
 
 /** A title and introduction, then "## " sections of lines. Lines a person added are kept. */
-function parse(body: string): { intro: string; sections: Sections } {
+export function parse(body: string): { intro: string; sections: Sections } {
   const [intro = '', ...parts] = body.split(/^## /m)
   const sections: Sections = new Map()
   for (const part of parts) {
@@ -56,13 +63,13 @@ function parse(body: string): { intro: string; sections: Sections } {
   return { intro: intro.trim(), sections }
 }
 
-function render({ intro, sections }: ReturnType<typeof parse>): string {
+export function render({ intro, sections }: ReturnType<typeof parse>): string {
   const parts = [...sections].filter(([, lines]) => lines.length).map(([h, lines]) => `## ${h}\n\n${lines.join('\n')}`)
   return [intro, ...parts].join('\n\n') + '\n'
 }
 
 /** Replace the line starting with "key" with what "line" makes of it; nothing removes it. */
-function upsert(sections: Sections, heading: string, key: string, line: (old?: string) => string | undefined): void {
+export function upsert(sections: Sections, heading: string, key: string, line: (old?: string) => string | undefined): void {
   const lines = sections.get(heading) ?? []
   const at = lines.findIndex((l) => l.startsWith(key))
   const next = line(lines[at])
@@ -73,7 +80,7 @@ function upsert(sections: Sections, heading: string, key: string, line: (old?: s
   sections.set(heading, lines)
 }
 
-export class Knowledge {
+export class Knowledge implements Documents {
   private cache = new Map<DocumentName, Sections>()
   private queue: Promise<unknown> = Promise.resolve()
   private name: string
@@ -86,32 +93,31 @@ export class Knowledge {
     this.call = call
   }
 
-  private async read(doc: DocumentName): Promise<{ id: string; version: string; body: string } | undefined> {
+  private async fetch(path: string): Promise<{ id: string; version: string; body: string } | undefined> {
     try {
-      return await this.call('get_document', { domain: this.domain, path: `fleet/${doc}.md` })
+      return await this.call('get_document', { domain: this.domain, path })
     } catch (error) {
       if (/there is no document/i.test((error as Error).message)) return
       throw error
     }
   }
 
+  async read(path: string): Promise<string | undefined> {
+    return (await this.fetch(path))?.body
+  }
+
   /**
    * Change a document. "change" is applied to the latest text, and again if another agent wrote in
    * between, so it must work from what it is given. Edits of this agent run one at a time.
    */
-  private edit(doc: DocumentName, change: (sections: Sections) => void): Promise<void> {
+  write(path: string, title: string, change: (body: string | undefined) => string | undefined): Promise<void> {
     const attempt = async () => {
-      const current = await this.read(doc)
-      const [title, about] = DOCUMENTS[doc]
-      const parsed = parse(current?.body ?? `# ${title}\n\n${about}`)
-      const before = render(parsed)
-      change(parsed.sections)
-      const body = render(parsed)
-      this.cache.set(doc, parsed.sections)
-      if (current && body === before) return
+      const current = await this.fetch(path)
+      const body = change(current?.body)
+      if (body === undefined) return
       const common = { domain: this.domain, body, reason: `Updated by ${this.name}` }
       if (current) await this.call('update_document', { ...common, id: current.id, version: current.version })
-      else await this.call('create_document', { ...common, path: `fleet/${doc}.md`, title })
+      else await this.call('create_document', { ...common, path, title })
     }
     const result = this.queue.then(async () => {
       for (let tries = 1; ; tries++) {
@@ -125,6 +131,18 @@ export class Knowledge {
     })
     this.queue = result.catch(() => {})
     return result
+  }
+
+  private edit(doc: DocumentName, change: (sections: Sections) => void): Promise<void> {
+    const [title, about] = DOCUMENTS[doc]
+    return this.write(`fleet/${doc}.md`, title, (current) => {
+      const parsed = parse(current ?? `# ${title}\n\n${about}`)
+      const before = render(parsed)
+      change(parsed.sections)
+      const body = render(parsed)
+      this.cache.set(doc, parsed.sections)
+      return current !== undefined && body === before ? undefined : body
+    })
   }
 
   /** For records made by code: a failure is logged and the agent plays on. */
@@ -217,7 +235,7 @@ export class Knowledge {
   /** Read what the other agents have recorded. */
   async refresh(): Promise<void> {
     for (const doc of ['milestones', 'wishlist', 'deaths'] as const) {
-      this.cache.set(doc, parse((await this.read(doc))?.body ?? '').sections)
+      this.cache.set(doc, parse((await this.read(`fleet/${doc}.md`)) ?? '').sections)
     }
   }
 
@@ -263,7 +281,7 @@ export class Knowledge {
         name: 'read_knowledge',
         description: 'Read a full fleet document: milestones (villages, mines, chests), battle-stats, wishlist or deaths.',
         input: z.object({ document: z.enum(Object.keys(DOCUMENTS) as [DocumentName, ...DocumentName[]]) }),
-        run: async ({ document }) => (await this.read(document))?.body.slice(0, 6000) ?? 'Nothing recorded yet.',
+        run: async ({ document }) => (await this.read(`fleet/${document}.md`))?.slice(0, 6000) ?? 'Nothing recorded yet.',
       }),
       defineTool({
         name: 'update_wishlist',

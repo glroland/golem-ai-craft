@@ -108,6 +108,30 @@ Kill counts need the server console password (RCON) and start when an agent firs
 `golem_kill_*` scoreboard objectives. Villages need it too, as `find_village` does. Every agent must
 use the same `context.domain` and have read/write there.
 
+## Builder
+
+A `build` block in the mission file makes an agent that designs and builds structures; see
+`missions/mason.yaml`. It needs the server console password (RCON), because blocks are placed with
+`setblock`: no materials are used, so this is creative-style building in a survival world.
+
+    make run AGENT=mason
+    make add-agent AGENT=Mason     # to run it in the cluster; needs a new image first
+
+The model writes a plan (stages of shapes) with `plan_build`, then calls `build` until it is done.
+Code places blocks only where there is air, natural terrain, plants, trees or the agent's own work,
+and never places TNT, lava, fire, command blocks and the like. Sandstone and terracotta count as
+terrain, so keep a builder away from desert and badlands structures.
+
+With a `context` block, each builder keeps two documents in Split Brain (otherwise they are kept in
+memory and lost on restart):
+
+| Document | Contents |
+|---|---|
+| `fleet/builds/<name>-plans.md` | its plans, their progress and the data they are built from |
+| `fleet/builds/<name>-requests.md` | build requests from players and agents, progress on them and what others reported |
+
+Code records progress; the model records the requests and reports it receives.
+
 ## In game
 
 Talk in chat or `/msg Scout ...`. Saying `stop` (or `Scout stop`) cancels the current action
@@ -227,6 +251,7 @@ away from stone buildings. Leave `movement.allowDigging` off, or walking will tu
     src/actions.ts  Minecraft tools
     src/area.ts     the box an agent stays in
     src/mine.ts     each agent's mine
+    src/build.ts    planned building and the log of build requests
     src/start.ts    start position and equipment, sent over RCON (rcon.ts)
     src/recipes.ts  crafting and smelting recipe lookup
     src/rescue.ts   notices a trapped agent and teleports it out

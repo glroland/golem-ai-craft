@@ -50,6 +50,10 @@ Behavior that spans files:
   watched player is online or the model is waiting. `stop` and LLM errors disable them too.
 - **Mining** goes through `src/mine.ts`: one recorded mine per agent, dug in a layout seeded by the entrance, through
   natural blocks only. Don't add tools that break blocks elsewhere; `collect_blocks` is trees only.
+- **Building** (`src/build.ts`, only with `build` in the mission) is the one other exception: the model
+  writes shapes, code compiles them and sends `setblock` over RCON, replacing only air, natural
+  terrain, plants, trees and its own plans' blocks. Everything in a command must come from `compile`,
+  which checks it against the game data. Plans and the request log are per agent, under `fleet/builds/`.
 - **Fleet knowledge** (`src/knowledge.ts`): documents under `fleet/` in Split Brain, written by code
   where the facts happen (tools, `MineShaft`, death and kill tracking) and digested into the status
   message. A change to a document is reapplied to the latest text after a conflict, so it must

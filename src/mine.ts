@@ -17,7 +17,7 @@ const MAX_BRANCH = 8
 const SPACING = 16
 
 /** Ground the mine may be dug through. Anything else is taken to be built by someone. */
-const NATURAL = /^(stone|deepslate|tuff|andesite|diorite|granite|calcite|dripstone_block|dirt|coarse_dirt|rooted_dirt|grass_block|podzol|mycelium|mud|clay|gravel|sand|red_sand|sandstone|red_sandstone|terracotta|netherrack|basalt|blackstone|end_stone|snow_block|[a-z_]+_ore)$/
+export const NATURAL = /^(stone|deepslate|tuff|andesite|diorite|granite|calcite|dripstone_block|dirt|coarse_dirt|rooted_dirt|grass_block|podzol|mycelium|mud|clay|gravel|sand|red_sand|sandstone|red_sandstone|terracotta|netherrack|basalt|blackstone|end_stone|snow_block|[a-z_]+_ore)$/
 const FLUID = /^(water|lava)$/
 const SIDES = [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]].map(([x, y, z]) => new Vec3(x!, y!, z!))
 

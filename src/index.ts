@@ -6,6 +6,7 @@ import { minecraftTools } from './actions.ts'
 import { Agent } from './agent.ts'
 import { inArea } from './area.ts'
 import { clientCredentials } from './auth.ts'
+import { Builder, memoryDocuments } from './build.ts'
 import { accepts, isStopCommand } from './chat.ts'
 import { loadConfig } from './config.ts'
 import { mcpCaller, SharedContext } from './context.ts'
@@ -63,6 +64,20 @@ function sharedContext(): { forum: SharedContext; knowledge: Knowledge } | undef
 const { forum: shared, knowledge } = sharedContext() ?? {}
 
 let shaft: MineShaft | undefined
+let builder: Builder | undefined
+
+function createBuilder(): Builder | undefined {
+  if (!config.build) return
+  const run = serverConsole()
+  if (!run) {
+    console.warn(`[build] off: ${config.rcon.passwordEnv} is not set, and building goes through the server console`)
+    return
+  }
+  if (!knowledge) console.warn('[build] no shared context: plans and requests will be forgotten on restart')
+  return new Builder({
+    bot, run, name: config.name, limits: config.build, area: config.area, documents: knowledge ?? memoryDocuments(),
+  })
+}
 
 function createShaft(): MineShaft {
   const run = serverConsole()
@@ -102,6 +117,7 @@ function status(bot: Bot): string {
     bot.time.isDay ? 'day' : 'night',
     `holding ${bot.heldItem?.name ?? 'nothing'}`,
     ...(shaft ? [shaft.describe()] : []),
+    ...(builder ? [builder.describe()] : []),
     `players online: ${online.join(', ') || 'none'}`,
   ].join('; ')
 }
@@ -274,8 +290,10 @@ bot.once('spawn', async () => {
   if (shutdown.signal.aborted) return
   shaft = createShaft()
   await shaft.load().catch((error) => console.error('[mine]', (error as Error).message))
+  builder = createBuilder()
+  await builder?.load().catch((error) => console.error('[build]', (error as Error).message))
   const tools = [
-    ...minecraftTools(bot, config.movement, config.area, shaft, serverConsole(), onWalk, knowledge),
+    ...minecraftTools(bot, config.movement, config.area, shaft, serverConsole(), onWalk, knowledge, builder),
     ...(shared?.tools() ?? []),
     ...(knowledge?.tools() ?? []),
   ]
