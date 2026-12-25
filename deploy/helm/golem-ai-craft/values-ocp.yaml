@@ -41,6 +41,9 @@ config:
   # idle:
   #   tasks:
   #     - { tool: mine, args: { steps: 8 } }
+  # The browser view looks through the agent's eyes; false looks down on it, and can be rotated.
+  viewer:
+    firstPerson: true
   autonomy:
     enabled: true
     idleSeconds: 15
@@ -143,9 +146,8 @@ rconSecret:
   key: password
 
 # A web page per agent showing what it sees, with no sign-in: anyone who can reach it can watch.
-# Needs an image.tag built with the viewer (older builds ignore it). For first person or a
-# different distance, add "viewer: { firstPerson: true, viewDistance: 4 }" to config or an agent,
-# only with such an image.
+# Needs an image.tag built with the viewer (older builds ignore it). How it looks is set by
+# "viewer" under config or an agent.
 viewer:
   enabled: true
   port: 3007
