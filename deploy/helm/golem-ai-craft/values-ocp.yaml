@@ -145,6 +145,11 @@ rconSecret:
   name: golem-rcon
   key: password
 
+# The server refuses a connection made too soon after another from the same address (bukkit.yml
+# "connection-throttle", 4000 ms by default), so each agent waits this many seconds longer than the
+# one before it to join. 0 turns it off. Needs an image.tag that knows it (older builds ignore it).
+joinStaggerSeconds: 5
+
 # A web page per agent showing what it sees, with no sign-in: anyone who can reach it can watch.
 # Needs an image.tag built with the viewer (older builds ignore it). How it looks is set by
 # "viewer" under config or an agent.

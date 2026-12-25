@@ -32,6 +32,17 @@ const complete = createLlm(config)
 console.log(`[start] mission file ${path}; model ${config.llm.model} at ${config.llm.baseURL}`)
 console.log(`[start] joining Minecraft server ${config.server.host}:${config.server.port} as ${config.name}`)
 
+// Set by the chart to space agents out: the server throttles connections from one address.
+const joinDelay = Number(process.env.JOIN_DELAY_SECONDS) || 0
+if (joinDelay > 0) {
+  console.log(`[start] waiting ${joinDelay}s before joining, so that agents do not connect together`)
+  // As PID 1 in a container, a signal without a handler would be ignored.
+  const quit = () => process.exit(0)
+  process.once('SIGINT', quit).once('SIGTERM', quit)
+  await sleep(joinDelay * 1000)
+  process.off('SIGINT', quit).off('SIGTERM', quit)
+}
+
 const bot = mineflayer.createBot({
   host: config.server.host,
   port: config.server.port,

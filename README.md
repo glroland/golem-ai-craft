@@ -86,6 +86,10 @@ remove the agent and add it again.
 `add` also runs `setup-keycloak-agents.sh` for the name the agent signs in with (`context.agent`)
 and `split-brain-secret.sh` for each cluster, asking before each change; `--no-security` skips this.
 
+The server throttles connections from one address, so agents join `joinStaggerSeconds` apart. If
+they are still kicked with "Connection throttled", raise it, or lower `connection-throttle` in the
+server's `bukkit.yml`.
+
 Changing a mission restarts that agent. Set `enabled: false` to stop one; a manual scale is undone by Argo CD.
 
 ## Shared context

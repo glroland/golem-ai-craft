@@ -1,4 +1,5 @@
 {{- $names := dict }}
+{{- $joinDelay := 0 }}
 {{- range $key, $agent := .Values.agents }}
 {{- if hasKey $names $agent.name }}
 {{- fail (printf "agents %s and %s use the same username; the server would kick one" (get $names $agent.name) $key) }}
@@ -47,8 +48,12 @@ spec:
               containerPort: {{ $.Values.console.chatPort }}
             {{- end }}
           {{- end }}
-          {{- if or $.Values.apiKeySecret.name $.Values.rconSecret.name $.Values.viewer.enabled }}
+          {{- if or $.Values.apiKeySecret.name $.Values.rconSecret.name $.Values.viewer.enabled $joinDelay }}
           env:
+            {{- if $joinDelay }}
+            - name: JOIN_DELAY_SECONDS
+              value: {{ $joinDelay | quote }}
+            {{- end }}
             {{- if $.Values.viewer.enabled }}
             - name: VIEWER_PORT
               value: {{ $.Values.viewer.port | quote }}
@@ -109,4 +114,7 @@ spec:
               - key: {{ . }}.secret
                 path: agent.secret
         {{- end }}
+{{- if ne $agent.enabled false }}
+{{- $joinDelay = add $joinDelay $.Values.joinStaggerSeconds }}
+{{- end }}
 {{- end }}
