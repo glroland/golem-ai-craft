@@ -11,14 +11,14 @@ TMP    = $(TARGET)/tmp
 LOGS   = $(TARGET)/logs
 
 .DEFAULT_GOAL := help
-.PHONY: add-agent remove-agent help install run ping new test typecheck check clean secret image up logs down chart deploy-k3s
+.PHONY: add-agent remove-agent help install console run ping new test typecheck check clean secret image up logs down chart deploy-k3s
 
 help: ## Show this help
 	@grep -E '^[a-z0-9-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  make %-10s %s\n", $$1, $$2}'
 
 # Not exported for the container and deploy targets: a long TMPDIR breaks ssh control sockets.
-install run ping test typecheck check: export TMPDIR = $(TMP)
-install run ping test typecheck check: export npm_config_logs_dir = $(LOGS)/npm
+install run console ping test typecheck check: export TMPDIR = $(TMP)
+install run console ping test typecheck check: export npm_config_logs_dir = $(LOGS)/npm
 
 $(TMP) $(LOGS):
 	@mkdir -p $@
@@ -34,6 +34,9 @@ run: $(TMP) $(LOGS) node_modules ## Start an agent (AGENT=scout)
 	@# tee -i survives Ctrl-C, so the shutdown messages are logged too.
 	@log="$(LOGS)/$(AGENT)-$$(date +%Y%m%d-%H%M%S).log"; echo "logging to $$log"; \
 	bash -c 'set -o pipefail; node --env-file-if-exists=.env --import tsx src/index.ts "$$1" 2>&1 | tee -i "$$2"' run "$(MISSION)" "$$log"
+
+console: $(TMP) node_modules ## Web console for one local agent run with VIEWER_PORT=3007 CHAT_PORT=3008
+	@node --import tsx src/console/server.ts $(BOTS)
 
 new: ## Create a mission file from scout.yaml (AGENT=name)
 	@test ! -e $(MISSION) || { echo "$(MISSION) already exists"; exit 1; }

@@ -99,7 +99,7 @@ export function translator(version: string) {
   return { state, column }
 }
 
-const publicDir = () => join(dirname(require.resolve('prismarine-viewer/package.json')), 'public')
+export const publicDir = () => join(dirname(require.resolve('prismarine-viewer/package.json')), 'public')
 
 /**
  * The page's drawing script, mended: it takes every block with "air" in its name for air, so stairs

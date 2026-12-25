@@ -58,6 +58,8 @@ const viewer = z.strictObject({
   port: z.number().int().min(1).max(65535).default(3007),
   firstPerson: z.boolean().default(false),
   viewDistance: z.number().int().min(1).max(12).default(6), // chunks
+  /** Chat for the web console. Whoever reaches it instructs the agent; off unless set. */
+  chatPort: z.number().int().min(1).max(65535).optional(), // or CHAT_PORT
 })
 
 /** Environment variables that replace settings in the mission file's "context" block. */
@@ -178,6 +180,7 @@ export function parseConfig(source: string, env: Env = {}): Config {
   }
   // Set by the container deployments, so that older images just ignore it.
   if (raw && env.VIEWER_PORT) raw.viewer = { ...raw.viewer, port: Number(env.VIEWER_PORT) }
+  if (raw && env.CHAT_PORT) raw.viewer = { ...raw.viewer, chatPort: Number(env.CHAT_PORT) }
   return deepFreeze(schema.parse(raw))
 }
 

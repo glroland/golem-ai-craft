@@ -152,6 +152,26 @@ viewer:
   route:
     enabled: false
 
+# One web page with every agent's view and a chat box for each. Whoever can use it can instruct the
+# agents, past chat.operators. Needs viewer.enabled and an image.tag that has it.
+console:
+  enabled: true
+  chatPort: 3008   # on each agent; only the console may reach it
+  # Create this Secret to require signing in (any user name), then restart the console:
+  #   oc create secret generic golem-console -n golem-ai-craft --from-literal=password=...
+  passwordSecret:
+    name: golem-console
+    key: password
+  # Routes are OpenShift only; here: kubectl port-forward svc/golem-ai-craft-console 8080
+  route:
+    enabled: false
+  resources:
+    requests:
+      cpu: 50m
+      memory: 128Mi
+    limits:
+      memory: 512Mi
+
 resources:
   requests:
     cpu: 100m

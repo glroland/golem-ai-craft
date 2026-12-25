@@ -1,0 +1,156 @@
+{{- if .Values.console.enabled }}
+{{- if not .Values.viewer.enabled }}
+{{- fail "console.enabled needs viewer.enabled" }}
+{{- end }}
+{{- $name := printf "%s-console" .Release.Name }}
+{{- $ctx := dict "release" .Release.Name "key" "console" }}
+{{- $bots := list }}
+{{- range $key, $agent := .Values.agents }}
+{{- if ne $agent.enabled false }}
+{{- $service := include "agent.fullname" (dict "release" $.Release.Name "key" $key) }}
+{{- $bots = append $bots (dict "key" $key "name" $agent.name
+      "view" (printf "http://%s:%v" $service $.Values.viewer.port)
+      "chat" (printf "http://%s:%v" $service $.Values.console.chatPort)) }}
+{{- end }}
+{{- end }}
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ $name }}
+  labels:
+    {{- include "agent.selector" $ctx | nindent 4 }}
+    app.kubernetes.io/managed-by: {{ .Release.Service }}
+data:
+  bots.json: |
+    {{- toPrettyJson $bots | nindent 4 }}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ $name }}
+  labels:
+    {{- include "agent.selector" $ctx | nindent 4 }}
+    app.kubernetes.io/managed-by: {{ .Release.Service }}
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      {{- include "agent.selector" $ctx | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "agent.selector" $ctx | nindent 8 }}
+      annotations:
+        checksum/bots: {{ toJson $bots | sha256sum }}
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: console
+          image: "{{ .Values.image.repository }}:{{ .Values.image.tag }}"
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          command: ["node", "--import", "tsx", "src/console/server.ts", "/app/config/bots.json"]
+          ports:
+            - name: http
+              containerPort: 8080
+          env:
+            - name: PORT
+              value: "8080"
+            {{- with .Values.console.passwordSecret }}
+            {{- if .name }}
+            # Sign-in is required once this Secret exists (restart the pod after creating it).
+            - name: CONSOLE_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .name }}
+                  key: {{ .key }}
+                  optional: true
+            {{- end }}
+            {{- end }}
+          readinessProbe:
+            httpGet:
+              path: /healthz
+              port: http
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          volumeMounts:
+            - name: bots
+              mountPath: /app/config
+              readOnly: true
+            - name: tmp
+              mountPath: /tmp
+          resources:
+            {{- toYaml .Values.console.resources | nindent 12 }}
+      volumes:
+        - name: bots
+          configMap:
+            name: {{ $name }}
+        - name: tmp
+          emptyDir: {}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ $name }}
+  labels:
+    {{- include "agent.selector" $ctx | nindent 4 }}
+    app.kubernetes.io/managed-by: {{ .Release.Service }}
+spec:
+  selector:
+    {{- include "agent.selector" $ctx | nindent 4 }}
+  ports:
+    - name: http
+      port: 8080
+      targetPort: http
+---
+# The agents' chat port takes instructions, so only the console may reach it.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ $name }}-chat
+  labels:
+    app.kubernetes.io/managed-by: {{ .Release.Service }}
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: golem-ai-craft
+      app.kubernetes.io/instance: {{ .Release.Name }}
+    matchExpressions:
+      - { key: app.kubernetes.io/component, operator: NotIn, values: [console] }
+  policyTypes: [Ingress]
+  ingress:
+    - ports:
+        - { protocol: TCP, port: {{ .Values.viewer.port }} }
+    - from:
+        - podSelector:
+            matchLabels:
+              {{- include "agent.selector" $ctx | nindent 14 }}
+      ports:
+        - { protocol: TCP, port: {{ .Values.console.chatPort }} }
+{{- if .Values.console.route.enabled }}
+---
+apiVersion: route.openshift.io/v1
+kind: Route
+metadata:
+  name: {{ $name }}
+  labels:
+    {{- include "agent.selector" $ctx | nindent 4 }}
+    app.kubernetes.io/managed-by: {{ .Release.Service }}
+spec:
+  to:
+    kind: Service
+    name: {{ $name }}
+  port:
+    targetPort: http
+  tls:
+    termination: edge
+    insecureEdgeTerminationPolicy: Redirect
+{{- end }}
+{{- end }}

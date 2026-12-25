@@ -17,6 +17,11 @@ spec:
     - name: viewer
       port: {{ $.Values.viewer.port }}
       targetPort: viewer
+    {{- if $.Values.console.enabled }}
+    - name: chat
+      port: {{ $.Values.console.chatPort }}
+      targetPort: chat
+    {{- end }}
 {{- if $.Values.viewer.route.enabled }}
 ---
 apiVersion: route.openshift.io/v1

@@ -62,6 +62,9 @@ Behavior that spans files:
   1.21.4 and y 0-255, so blocks are translated and positions lifted on the way out. Its bundled
   worker is patched when served. Kubernetes and `run.sh` turn it on with `VIEWER_PORT`, which older
   images ignore.
+- **Console** (`src/console/`): a second program in the same image. It serves the viewer page and
+  assets itself and proxies each agent's live data and chat. `src/chatlink.ts` is the agent's end;
+  its port takes instructions, so it is never routed and the chart's NetworkPolicy guards it.
 - Chat output goes through `toChatLines`, which strips leading `/` so the model cannot run server
   commands.
 

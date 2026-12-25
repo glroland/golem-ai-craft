@@ -42,12 +42,20 @@ spec:
           ports:
             - name: viewer
               containerPort: {{ $.Values.viewer.port }}
+            {{- if $.Values.console.enabled }}
+            - name: chat
+              containerPort: {{ $.Values.console.chatPort }}
+            {{- end }}
           {{- end }}
           {{- if or $.Values.apiKeySecret.name $.Values.rconSecret.name $.Values.viewer.enabled }}
           env:
             {{- if $.Values.viewer.enabled }}
             - name: VIEWER_PORT
               value: {{ $.Values.viewer.port | quote }}
+            {{- if $.Values.console.enabled }}
+            - name: CHAT_PORT
+              value: {{ $.Values.console.chatPort | quote }}
+            {{- end }}
             {{- end }}
             {{- with $.Values.apiKeySecret }}
             {{- if .name }}

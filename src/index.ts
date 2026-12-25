@@ -8,6 +8,7 @@ import { inArea } from './area.ts'
 import { clientCredentials } from './auth.ts'
 import { Builder, memoryDocuments } from './build.ts'
 import { accepts, isStopCommand } from './chat.ts'
+import { CONSOLE, startChatLink } from './chatlink.ts'
 import { loadConfig } from './config.ts'
 import { mcpCaller, SharedContext } from './context.ts'
 import { Inbox } from './inbox.ts'
@@ -246,6 +247,17 @@ async function applyAppearance() {
   }
 }
 
+/** From the web console, which may instruct the agent whatever the chat settings say. */
+function onConsoleMessage(text: string) {
+  if (isStopCommand(config, text)) {
+    agent?.stop()
+    bot.pathfinder.setGoal(null)
+    bot.whisper(CONSOLE, 'Stopped.')
+    return
+  }
+  inbox.push({ source: 'whisper', from: CONSOLE, text })
+}
+
 function onPlayerMessage(username: string, text: string, whisper: boolean) {
   if (!accepts(config, username, text, whisper)) return
   console.log(`[${whisper ? 'whisper' : 'chat'}] <${username}> ${text}`)
@@ -287,6 +299,11 @@ bot.on('entityHurt', (entity, source) => {
 bot.on('spawn', () => void applyAppearance())
 bot.once('spawn', async () => {
   console.log(`${config.name} joined ${config.server.host}:${config.server.port} (${bot.version})`)
+  // Before anything is said, so that all of it is shown.
+  if (config.viewer?.chatPort) {
+    const link = startChatLink(bot, config.name, config.viewer.chatPort, onConsoleMessage)
+    shutdown.signal.addEventListener('abort', () => link.close())
+  }
   await applyStart(bot)
   if (shutdown.signal.aborted) return
   if (config.viewer) {

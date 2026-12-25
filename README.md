@@ -58,6 +58,22 @@ It needs an image built with the viewer. It draws blocks as Minecraft 1.21.4 doe
 as stone, or not at all if they are plants or decorations), from y -64 to 191, and not chests and
 some other block entities.
 
+### Console
+
+With `console.enabled`, one more pod serves every agent's view on one page (`oc get route
+golem-ai-craft-console -n golem-ai-craft`). Click a view or a name for a large view with chat and the
+other agents below; Esc or the × goes back. The chart gives it the list of enabled agents.
+
+A console message reaches the agent as a whisper from `console`, past `chat.operators`, and replies
+to it stay in the console. So **set a password**: without the `golem-console` Secret, anyone who can
+reach the page can instruct the agents. The agents' chat port is closed to other pods by a
+NetworkPolicy. The per-agent viewer Routes have no sign-in either way; `viewer.route.enabled: false`
+removes them, and the console does not need them.
+
+Locally: `VIEWER_PORT=3007 CHAT_PORT=3008 make run AGENT=scout`, and in another terminal
+`make console`, then http://localhost:8080. For more agents, pass `BOTS=file.json`, a list of
+`{"key", "name", "view", "chat"}`.
+
 To add or remove an agent in both values files (`deploy/agent.ts --help` has the options):
 
     make add-agent AGENT=Miner6 FROM=miner1   # from missions/miner6.yaml, cloned from FROM if missing
