@@ -55,10 +55,13 @@ export function minecraftTools(
     if (!item) throw new Error(`unknown item "${name}" (use ids like oak_log)`)
     return item.id
   }
-  /** Exact id, or a family such as "log" matching every *_log. */
+  /** Exact id (an ore includes its deepslate form), or a family such as "log" matching every *_log. */
   const blockIds = (name: string) => {
     const exact = bot.registry.blocksByName[name]
-    if (exact) return [exact.id]
+    if (exact) {
+      const deep = name.endsWith('_ore') ? bot.registry.blocksByName[`deepslate_${name}`] : undefined
+      return deep ? [exact.id, deep.id] : [exact.id]
+    }
     const family = bot.registry.blocksArray.filter((b) => b.name.endsWith(`_${name}`)).map((b) => b.id)
     if (!family.length) throw new Error(`unknown block "${name}" (use ids like oak_log)`)
     return family

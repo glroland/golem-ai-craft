@@ -128,6 +128,18 @@ test('the area limits targets, exploring and pathfinding', async () => {
   assert.equal(stepPenalty(area, new Vec3(30, 64, 0), new Vec3(29, 64, 0)), 0)
 })
 
+test('asking for an ore also finds its deepslate form', async () => {
+  const { bot, run } = fakeBot('gold_ore', [], {})
+  let matching: number[] = []
+  bot.findBlocks = ((o: { matching: number[] }) => ((matching = o.matching), [])) as unknown as () => Vec3[]
+  const ids = (...names: string[]) => names.map((n) => registry.blocksByName[n]!.id)
+
+  await run('find_blocks', { block: 'gold_ore' })
+  assert.deepEqual(matching, ids('gold_ore', 'deepslate_gold_ore'))
+  await run('find_blocks', { block: 'deepslate_gold_ore' })
+  assert.deepEqual(matching, ids('deepslate_gold_ore'))
+})
+
 test('collect_blocks takes only logs, and only from trees', async () => {
   const { bot, run } = fakeBot('oak_log', [], {})
   bot.findBlocks = () => [new Vec3(2, 64, 0)]
