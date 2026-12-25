@@ -107,6 +107,9 @@ export function memoryStore(): MineStore {
 
 type Walk = (goal: InstanceType<typeof goals.Goal>, signal: AbortSignal) => Promise<void>
 
+/** Told of a mine that was opened or dug further, with the blocks just taken. */
+type OnDig = (mine: Mine, got: Map<string, number>) => void
+
 export class MineShaft {
   private mine: Mine | undefined
   private bot: Bot
@@ -114,13 +117,15 @@ export class MineShaft {
   private store: MineStore
   private area: Area | undefined
   private announce: (text: string) => void
+  private record: OnDig
 
-  constructor(deps: { bot: Bot; name: string; store: MineStore; area?: Area | undefined; announce: (text: string) => void }) {
+  constructor(deps: { bot: Bot; name: string; store: MineStore; area?: Area | undefined; announce: (text: string) => void; record?: OnDig }) {
     this.bot = deps.bot
     this.name = deps.name
     this.store = deps.store
     this.area = deps.area
     this.announce = deps.announce
+    this.record = deps.record ?? (() => {})
   }
 
   describe(): string {
@@ -147,6 +152,7 @@ export class MineShaft {
     this.mine = mine
     const news = `My mine entrance is at ${where(mine)}, heading ${dir}.`
     this.announce(news)
+    this.record(mine, new Map())
     return news
   }
 
@@ -207,6 +213,7 @@ export class MineShaft {
       why = (error as Error).message
     } finally {
       await this.store.save(this.name, mine)
+      if (dug || got.size) this.record(mine, got)
     }
     const items = [...got].map(([name, n]) => `${name}×${n}`).join(', ') || 'nothing'
     if (!dug && why) throw new Error(why)

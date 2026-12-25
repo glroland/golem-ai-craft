@@ -6,6 +6,7 @@ import { z } from 'zod'
 import { describeArea, inArea, stepPenalty, type Area } from './area.ts'
 import { toChatLines } from './chat.ts'
 import type { Config } from './config.ts'
+import type { Knowledge } from './knowledge.ts'
 import type { MineShaft } from './mine.ts'
 import { locatePlayer, locateVillage, type Console, type Location } from './players.ts'
 import { describeRecipes } from './recipes.ts'
@@ -28,6 +29,7 @@ export function minecraftTools(
   bot: Bot, movement: Config['movement'], area?: Area, mine?: MineShaft, run?: Console,
   /** Told how each walk ended, to notice when the bot is trapped. */
   onWalk?: (arrived: boolean, target: string) => void,
+  knowledge?: Knowledge,
 ): Tool[] {
   const movements = new Movements(bot)
   // Parkour jumps are planned that the bot cannot make, leaving it stuck in place.
@@ -181,6 +183,10 @@ export function minecraftTools(
     }
   }
 
+  /** Note what a container holds now, for the other agents. */
+  const seen = (block: { name: string; position: Vec3 }, chest: { containerItems(): { name: string; count: number }[] }) =>
+    void knowledge?.chest(block.name, block.position, bot.game.dimension, chest.containerItems())
+
   const listItems = (items: { name: string; count: number }[]) =>
     items.map((i) => `${i.name}×${i.count}`).join(', ') || 'empty'
 
@@ -245,6 +251,7 @@ export function minecraftTools(
             const village = await locateVillage(run, bot.username, from)
             if (!village) return 'The server found no village there.'
             const { kind, x, z } = village
+            void knowledge?.village(kind, x, z, bot.game.dimension)
             const me = bot.entity.position
             const distance = Math.round(Math.hypot(x - me.x, z - me.z))
             return `${kind} at x=${x}, z=${z} in ${bot.game.dimension}, ${distance} blocks from you.`
@@ -529,8 +536,10 @@ export function minecraftTools(
       input: z.object({ position: coord.optional().describe('default: nearest one') }),
       run: async ({ position }, signal) => {
         const block = await approach(CONTAINERS, position, signal)
-        return withWindow(bot.openContainer(block), async (chest) =>
-          `${block.name} at ${at(block.position)}: ${listItems(chest.containerItems())}`)
+        return withWindow(bot.openContainer(block), async (chest) => {
+          seen(block, chest)
+          return `${block.name} at ${at(block.position)}: ${listItems(chest.containerItems())}`
+        })
       },
     }),
     defineTool({
@@ -543,6 +552,7 @@ export function minecraftTools(
         return withWindow(bot.openContainer(block), async (chest) => {
           const n = Math.min(count, chest.items().reduce((sum, i) => (i.type === stack.type ? sum + i.count : sum), 0))
           await chest.deposit(stack.type, null, n)
+          seen(block, chest)
           return `Put ${item}×${n} in the ${block.name} at ${at(block.position)}.`
         })
       },
@@ -559,6 +569,7 @@ export function minecraftTools(
           if (!there) throw new Error(`no ${item} in the ${block.name} at ${at(block.position)}`)
           const n = Math.min(count, there)
           await chest.withdraw(id, null, n)
+          seen(block, chest)
           return `Took ${item}×${n} from the ${block.name} at ${at(block.position)}.`
         })
       },

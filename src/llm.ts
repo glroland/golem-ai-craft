@@ -16,7 +16,7 @@ export function createLlm(config: Config): Complete {
   })
   return async (messages, tools, signal) => {
     const response = await client.chat.completions.create(
-      { ...extraBody, model, messages, tools, ...(temperature !== undefined && { temperature }) },
+      { ...extraBody, model, messages, ...(tools.length && { tools }), ...(temperature !== undefined && { temperature }) },
       { signal },
     )
     const reply = response.choices[0]?.message

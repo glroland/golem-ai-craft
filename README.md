@@ -78,6 +78,22 @@ In Kubernetes, `contextSecret.name` is an existing Secret with one `<agent>.secr
 `make secret TO=ocp` (or `TO=k3s`) creates it as `split-brain-agents`; name every agent that uses it
 in `AGENTS`. Options are at `deploy/split-brain-secret.sh --help`.
 
+## Fleet knowledge
+
+With a `context` block, the agents also keep documents under `fleet/` in the same domain and are
+shown a digest of them, so what one learns the others can use:
+
+| Document | Contents | Written by |
+|---|---|---|
+| `milestones.md` | villages found, mines and the ore they gave, chests and their contents | code |
+| `battle-stats.md` | hostile mobs killed, per agent and type | code, from the server's scoreboard |
+| `deaths.md` | each death, what led to it and how to avoid it | code; the model adds the advice |
+| `wishlist.md` | what would help each agent with its mission | the model (`update_wishlist`) |
+
+Kill counts need the server console password (RCON) and start when an agent first creates the
+`golem_kill_*` scoreboard objectives. Villages need it too, as `find_village` does. Every agent must
+use the same `context.domain` and have read/write there.
+
 ## In game
 
 Talk in chat or `/msg Scout ...`. Saying `stop` (or `Scout stop`) cancels the current action
@@ -161,7 +177,7 @@ branch length (up to 8) vary from mine to mine, but the layout depends only on t
 survives restarts. It is dug only through natural ground and stops at
 anything else, at water or lava, at a drop or at the edge of `area`.
 
-The agent announces the entrance in chat (and to the other agents) when it opens one. By default it
+The agent announces the entrance in chat when it opens one and records it in the fleet's milestones. By default it
 opens where it stands, only if nothing built is within 8 blocks. To choose the place yourself, stand
 there, face the way it should go and say `Scout, mine here` (operators only). Mines are at least 16
 blocks apart. They are recorded on the server (`data get storage golem:mines`), which needs the
@@ -195,6 +211,7 @@ away from stone buildings. Leave `movement.allowDigging` off, or walking will tu
     src/teleport.ts in-game teleport commands
     src/inbox.ts    event queue
     src/context.ts  shared context between agents (MCP)
+    src/knowledge.ts  the fleet's documents and their digest
     src/config.ts   mission file schema
     src/llm.ts      OpenAI-compatible client
     missions/       mission files for local and container runs

@@ -10,6 +10,7 @@ import { accepts, isStopCommand } from './chat.ts'
 import { loadConfig } from './config.ts'
 import { mcpCaller, SharedContext } from './context.ts'
 import { Inbox } from './inbox.ts'
+import { HOSTILE_MOBS, Knowledge } from './knowledge.ts'
 import { createLlm } from './llm.ts'
 import { consoleStore, memoryStore, MineShaft, type Direction } from './mine.ts'
 import { rcon } from './rcon.ts'
@@ -40,7 +41,8 @@ const inbox = new Inbox()
 const shutdown = new AbortController()
 let agent: Agent | undefined
 
-function sharedContext(): SharedContext | undefined {
+/** The forum for talking to other agents, and the documents of what they all know. */
+function sharedContext(): { forum: SharedContext; knowledge: Knowledge } | undefined {
   if (!config.context) {
     console.log('[context] off: the mission file has no context block')
     return
@@ -54,26 +56,23 @@ function sharedContext(): SharedContext | undefined {
     return
   }
   const tokens = clientCredentials({ keycloakUrl, realm: keycloakRealm, clientId, secretFile })
-  return new SharedContext(config.name, config.context, mcpCaller(url, tokens))
+  const call = mcpCaller(url, tokens)
+  return { forum: new SharedContext(config.name, config.context, call), knowledge: new Knowledge(config.name, domain, call) }
 }
-const shared = sharedContext()
+const { forum: shared, knowledge } = sharedContext() ?? {}
 
 let shaft: MineShaft | undefined
 
 function createShaft(): MineShaft {
   const run = serverConsole()
   if (!run) console.warn('[mine] no server console password: the mine will be forgotten on restart')
-  const share = shared?.tools().find((t) => t.name === 'share')
   return new MineShaft({
     bot,
     name: config.name,
     store: run ? consoleStore(run) : memoryStore(),
     area: config.area,
-    announce: (text) => {
-      bot.chat(text)
-      void Promise.resolve(share?.run({ message: text }, shutdown.signal))
-        .catch((error) => console.warn('[mine] could not share:', (error as Error).message))
-    },
+    announce: (text) => bot.chat(text),
+    record: (mine, got) => void knowledge?.mine(mine, got),
   })
 }
 
@@ -139,6 +138,29 @@ async function onStuck() {
   }
   console.warn(`[rescue] ${outcome}`)
   for (const name of config.chat.operators.filter((n) => online.includes(n))) bot.whisper(name, outcome)
+}
+
+let deathMessage = { text: '', at: 0 }
+let attacker = { name: '', at: 0 }
+
+/** Note what was going on at once: the respawn that follows moves the bot and empties it. */
+async function onDeath() {
+  const position = bot.entity.position.clone()
+  const dimension = bot.game.dimension
+  const died = Date.now()
+  const nearby = Object.values(bot.entities)
+    .filter((e) => HOSTILE_MOBS.includes(e.name ?? '') && e.position.distanceTo(position) <= 16)
+    .map((e) => e.name)
+  const circumstances = [
+    `food ${bot.food}/20, ${bot.time.isDay ? 'day' : 'night'}, holding ${bot.heldItem?.name ?? 'nothing'}.`,
+    `Hostile mobs nearby: ${nearby.join(', ') || 'none seen'}.`,
+    ...(died - attacker.at < 10_000 ? [`Last hurt by: ${attacker.name}.`] : []),
+    `Last actions: ${agent?.recentActions().join(' | ') || 'none'}.`,
+  ].join(' ')
+  // The server's death message may arrive just before or after.
+  await sleep(2000)
+  const message = Math.abs(deathMessage.at - died) < 5000 ? deathMessage.text : `${config.name} died (cause unknown)`
+  await knowledge?.death({ message, position, dimension, circumstances }, complete, shutdown.signal)
 }
 
 async function onTeleport(kind: Teleport, username: string) {
@@ -219,7 +241,18 @@ function onPlayerMessage(username: string, text: string, whisper: boolean) {
 
 bot.on('chat', (username, message) => onPlayerMessage(username, message, false))
 bot.on('whisper', (username, message) => onPlayerMessage(username, message, true))
-bot.on('death', () => inbox.push({ source: 'game', text: 'You died and will respawn. Your inventory may be lost.' }))
+bot.on('death', () => {
+  inbox.push({ source: 'game', text: 'You died and will respawn. Your inventory may be lost.' })
+  void onDeath()
+})
+bot.on('message', (message) => {
+  const text = message.toString()
+  // Only the server sends "death." messages; a player cannot fake one in chat.
+  if (message.translate?.startsWith('death.') && text.startsWith(`${config.name} `)) deathMessage = { text, at: Date.now() }
+})
+bot.on('entityHurt', (entity, source) => {
+  if (entity === bot.entity && source) attacker = { name: source.username ?? source.name ?? 'unknown', at: Date.now() }
+})
 
 // Every spawn, not just the first: the server may drop a disguise on death.
 bot.on('spawn', () => void applyAppearance())
@@ -229,16 +262,25 @@ bot.once('spawn', async () => {
   if (shutdown.signal.aborted) return
   shaft = createShaft()
   await shaft.load().catch((error) => console.error('[mine]', (error as Error).message))
-  const tools = [...minecraftTools(bot, config.movement, config.area, shaft, serverConsole(), onWalk), ...(shared?.tools() ?? [])]
+  const tools = [
+    ...minecraftTools(bot, config.movement, config.area, shaft, serverConsole(), onWalk, knowledge),
+    ...(shared?.tools() ?? []),
+    ...(knowledge?.tools() ?? []),
+  ]
   agent = new Agent({
     config, inbox, complete, tools,
     status: () => status(bot),
     online: () => Object.keys(bot.players).filter((n) => n !== bot.username),
     busy: () => bot.pathfinder.goal !== null,
+    knowledge: () => knowledge?.digest() ?? '',
   })
   inbox.push({ source: 'game', text: 'You just joined the world.' })
   void agent.run(shutdown.signal)
   void shared?.run(inbox, shutdown.signal)
+  void knowledge?.run(shutdown.signal, config.context!.pollSeconds * 1000)
+  const run = serverConsole()
+  if (knowledge && run) void knowledge.trackKills(run, shutdown.signal)
+  else if (knowledge) console.warn('[knowledge] no server console password: kills are not counted')
 })
 
 bot.on('kicked', (reason) => console.error('Kicked:', JSON.stringify(reason)))

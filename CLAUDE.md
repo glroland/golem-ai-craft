@@ -50,6 +50,10 @@ Behavior that spans files:
   watched player is online or the model is waiting. `stop` and LLM errors disable them too.
 - **Mining** goes through `src/mine.ts`: one recorded mine per agent, dug in a layout seeded by the entrance, through
   natural blocks only. Don't add tools that break blocks elsewhere; `collect_blocks` is trees only.
+- **Fleet knowledge** (`src/knowledge.ts`): documents under `fleet/` in Split Brain, written by code
+  where the facts happen (tools, `MineShaft`, death and kill tracking) and digested into the status
+  message. A change to a document is reapplied to the latest text after a conflict, so it must
+  derive from what it is given. Record new facts this way, not as forum posts.
 - Chat output goes through `toChatLines`, which strips leading `/` so the model cannot run server
   commands.
 
