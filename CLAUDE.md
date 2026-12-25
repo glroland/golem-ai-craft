@@ -78,6 +78,8 @@ Behavior that spans files:
 - mineflayer-pathfinder: parkour is off (the bot gets stuck), and `goto()` resolves even when no
   path exists, so arrival is checked afterwards. Digging and placing while walking are off unless
   `movement` allows them.
+- mineflayer-pathfinder sees doors and gates as walls and moves waypoints on a door on top of it.
+  `src/doors.ts` patches around both and opens them; `test/doors.test.ts` walks a real path through one.
 - The server is offline-mode Paper behind a newer version than mineflayer; the bot connects as 26.1.
 
 ## Status

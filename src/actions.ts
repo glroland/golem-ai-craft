@@ -7,6 +7,7 @@ import { describeArea, inArea, stepPenalty, type Area } from './area.ts'
 import type { Builder } from './build.ts'
 import { toChatLines } from './chat.ts'
 import type { Config } from './config.ts'
+import { passDoors } from './doors.ts'
 import type { Knowledge } from './knowledge.ts'
 import type { MineShaft } from './mine.ts'
 import { locatePlayer, locateVillage, type Console, type Location } from './players.ts'
@@ -62,6 +63,7 @@ export function minecraftTools(
     movements.exclusionAreasBreak.push(outside)
     movements.exclusionAreasPlace.push(outside)
   }
+  passDoors(bot, movements)
   bot.pathfinder.setMovements(movements)
   bot.pathfinder.thinkTimeout = 10_000
 

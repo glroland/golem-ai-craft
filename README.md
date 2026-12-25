@@ -241,6 +241,7 @@ away from stone buildings. Leave `movement.allowDigging` off, or walking will tu
 - With `autonomy.enabled`, the agent calls the LLM every `idleSeconds` while idle. That costs money on
   a paid API. It pauses when the model calls `wait_for_players`, on `stop`, and after an LLM error.
 - Walking never digs or places blocks unless `movement` allows it, so some spots are unreachable.
+- Walking opens wooden doors and fence gates and closes them behind. Iron doors are walls.
 - Mineflayer speaks up to Minecraft 26.1. A newer server needs ViaVersion/ViaBackwards.
 - Don't give the bot operator rights unless you mean to.
 
