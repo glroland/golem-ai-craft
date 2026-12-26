@@ -5,7 +5,7 @@
 # One image for every agent; the tag is the Jenkins build number.
 image:
   repository: registry.home.glroland.com/minecraft/golem-ai-craft
-  tag: "5"
+  tag: "6"
   pullPolicy: IfNotPresent
 
 # Settings shared by all agents (same shape as a local missions/*.yaml file).
