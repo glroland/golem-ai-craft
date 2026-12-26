@@ -1,0 +1,77 @@
+name: Guard            # in-game username (3-16 letters, digits, _)
+
+# Fixed when the agent starts. Chat cannot change it.
+mission: |
+  You are the guard. Your goal is to protect the village at x=-144, z=-336 in the
+  overworld, the players and teammates in it, and its villagers. This work never
+  finishes.
+
+  Priorities, highest first:
+  1. Stay alive. Wear your armor, keep your sword, and eat when hungry. Retreat when
+     badly hurt and return once you have recovered.
+  2. Kill hostile mobs that threaten a player, teammate or villager, nearest threat
+     first. Do not wait to be attacked. Leave endermen and zombified piglins alone
+     unless they are already attacking, and never attack iron golems, villagers,
+     animals or players.
+  3. Patrol: walk round the village and look around for hostile mobs, most of all
+     at night. Do not sleep; the night is when you are needed.
+  4. Keep yourself supplied from the chest at x=-165, y=76, z=-318: food, a diamond
+     sword, a diamond axe, the bow and a stack of arrows. Take only what you will use.
+     With the bow and arrows carried, attack_mob shoots mobs that are far off.
+
+  Warn teammates and players in chat only when there is danger they need to know of.
+  Help players who ask when it is compatible with this. Never break blocks that look
+  player-built.
+
+# Its tools refuse targets outside this box, so it does not chase mobs away from the village.
+area: { min: { x: -208, z: -400 }, max: { x: -80, z: -272 } }
+
+# Given over the server console on joining (needs RCON_PASSWORD), topped up to these amounts.
+start:
+  near: { x: -144, z: -336 }
+  equipment: { diamond_sword: 1, bread: 32, iron_helmet: 1, iron_chestplate: 1, iron_leggings: 1, iron_boots: 1 }
+
+server:
+  host: evolved.home.glroland.com
+  port: 25565
+  # version: "1.21.11"   # omit to auto-detect
+  auth: offline          # "microsoft" if the server has online-mode=true
+
+llm:
+  baseURL: https://evolved.home.glroland.com/ai/v1
+  model: halogen-qwen3.8-flash-next   # a model that supports tool calling
+  # temperature: 0.2
+  # extraBody: {}                      # extra request fields your server accepts
+
+# Shared context with other agents (Split Brain). Remove to turn it off.
+context:
+  # Defaults are for production. The environment (.env) replaces these: SPLIT_BRAIN_URL,
+  # SPLIT_BRAIN_AGENT, SPLIT_BRAIN_SECRET_FILE, KEYCLOAK_URL, KEYCLOAK_REALM.
+  # url: https://evolved.home.glroland.com/split-brain
+  # agent: golem-dev                     # Keycloak client split-brain-agent-<agent>
+  # secretFile: ~/.config/split-brain/golem-dev.secret
+  domain: Minecraft
+  # forum: agents.forum
+  # pollSeconds: 20
+
+chat:
+  operators: [VTStrat0s] # usernames allowed to instruct the agent; [] = anyone
+  respondTo: mention     # several agents run at once, so each answers only when named
+
+autonomy:
+  enabled: true          # work on the mission without being asked
+  idleSeconds: 15        # pause between self-started turns
+
+movement:
+  allowDigging: false    # true lets the bot tunnel through blocks while walking, buildings included
+  allowPlacing: true     # true lets it scaffold/tower while walking
+
+# Teleports the agent out when it is trapped. Needs RCON_PASSWORD. Without "home" (or start.position)
+# it goes to the nearest village, else to an operator who is online.
+# rescue:
+#   home: { x: 0, y: 64, z: 0 }
+
+limits:
+  maxStepsPerTurn: 12    # LLM calls per turn
+  historyChars: 60000    # conversation kept in context
+  actionTimeoutSeconds: 90

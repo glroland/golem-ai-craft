@@ -254,6 +254,10 @@ as after a death; the model decides when, so say so in the `mission`. Code, not 
 with the best sword carried when a hostile mob in reach hurts the agent, and tells the model where it
 died and whether the server let it keep its items.
 
+An agent carrying a bow and arrows shoots with `attack_mob` when the mob is more than 6 blocks away,
+and uses the sword up close (and on endermen and breezes, which arrows do not work on). It holds its
+fire when a block is in the way, or a player, villager, animal or golem is near the arrow's path.
+
 ## Idle tasks
 
 `idle.tasks` is a list of tool calls (`{ tool, args }`) that the agent runs itself, one every
@@ -317,6 +321,7 @@ is an agent that farms, cooks and feeds the others.
     src/recipes.ts  crafting and smelting recipe lookup
     src/rescue.ts   notices a trapped agent and teleports it out
     src/survival.ts self-defense and the report after a death
+    src/archery.ts  aiming the bow and holding fire
     src/players.ts  player location lookups
     src/teleport.ts in-game teleport commands
     src/inbox.ts    event queue

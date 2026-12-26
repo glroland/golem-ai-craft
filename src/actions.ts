@@ -3,6 +3,7 @@ import type { Bot } from 'mineflayer'
 import pathfinderPkg from 'mineflayer-pathfinder'
 import { Vec3 } from 'vec3'
 import { z } from 'zod'
+import { canShoot, shoot } from './archery.ts'
 import { describeArea, inArea, stepPenalty, type Area } from './area.ts'
 import type { Builder } from './build.ts'
 import { toChatLines } from './chat.ts'
@@ -24,6 +25,8 @@ const count = z.number().int().min(1).max(64).default(1)
 
 const DIRECTIONS = { north: [0, -1], south: [0, 1], east: [1, 0], west: [-1, 0] } as const
 const CONTAINERS = ['chest', 'trapped_chest', 'barrel']
+/** Mobs nearer than this are left to the sword. */
+const BOW_BEYOND = 6
 /** Items smelted by one piece of each fuel, in order of preference. Nothing here is a tool. */
 const FUELS: [RegExp, number][] = [[/^(coal|charcoal)$/, 8], [/_planks$/, 1.5], [/_(log|wood)$/, 1.5], [/^stick$/, 0.5]]
 const fuelValue = (name: string) => FUELS.find(([pattern]) => pattern.test(name))?.[1]
@@ -719,20 +722,36 @@ export function minecraftTools(
     }),
     defineTool({
       name: 'attack_mob',
-      description: 'Fight the nearest mob of a type (not players) until it is gone, with your best sword.',
+      description: 'Fight the nearest mob of a type (not players) until it is gone, with your best sword, or with a bow from a distance if you carry one and arrows.',
       input: z.object({ mob: z.string() }),
       run: async ({ mob }, signal) => {
         const target = bot.nearestEntity((e) => e.type !== 'player' && e.name === mob)
         if (!target || target.position.distanceTo(bot.entity.position) > 24) throw new Error(`no ${mob} nearby`)
         requireInside(target.position, `the ${mob}`)
-        await equipSword(bot)
-        bot.pathfinder.setGoal(new goals.GoalFollow(target, 2), true)
+        let following = false
+        const follow = (on: boolean) => {
+          if (on !== following) bot.pathfinder.setGoal(on ? new goals.GoalFollow(target, 2) : null, on)
+          following = on
+        }
         try {
           while (bot.entities[target.id]) {
             signal.throwIfAborted()
             if (!inArea(area, target.position)) return `The ${mob} left your area.`
             if (bot.health <= 6) return `Retreating: health is ${bot.health}.`
-            if (target.position.distanceTo(bot.entity.position) <= 3) {
+            const distance = target.position.distanceTo(bot.entity.position)
+            if (distance > BOW_BEYOND && canShoot(bot, target)) {
+              follow(false)
+              // With no safe shot from here, move for a better one.
+              if (await shoot(bot, target, signal)) await sleep(300, undefined, { signal })
+              else {
+                follow(true)
+                await sleep(1000, undefined, { signal })
+              }
+              continue
+            }
+            follow(true)
+            if (distance <= 3) {
+              await equipSword(bot)
               await bot.lookAt(target.position.offset(0, (target.height ?? 1) * 0.8, 0), true)
               bot.attack(target)
             }

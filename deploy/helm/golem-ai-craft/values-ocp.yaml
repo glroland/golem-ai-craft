@@ -167,6 +167,50 @@ agents:
     start:
       near: { x: -144, z: -336 }
       equipment: { stone_sword: 1, stone_axe: 1, bread: 16, wheat_seeds: 16, carrot: 8, potato: 8, beetroot_seeds: 4, coal: 16, chest: 1, crafting_table: 1, furnace: 1 }
+  guard:
+    enabled: true
+    name: Guard
+    mission: |
+      You are the guard. Your goal is to protect the village at x=-144, z=-336 in the
+      overworld, the players and teammates in it, and its villagers. This work never
+      finishes.
+
+      Priorities, highest first:
+      1. Stay alive. Wear your armor, keep your sword, and eat when hungry. Retreat when
+         badly hurt and return once you have recovered.
+      2. Kill hostile mobs that threaten a player, teammate or villager, nearest threat
+         first. Do not wait to be attacked. Leave endermen and zombified piglins alone
+         unless they are already attacking, and never attack iron golems, villagers,
+         animals or players.
+      3. Patrol: walk round the village and look around for hostile mobs, most of all
+         at night. Do not sleep; the night is when you are needed.
+      4. Keep yourself supplied from the chest at x=-165, y=76, z=-318: food, a diamond
+         sword, a diamond axe, the bow and a stack of arrows. Take only what you will use.
+         With the bow and arrows carried, attack_mob shoots mobs that are far off.
+
+      Warn teammates and players in chat only when there is danger they need to know of.
+      Help players who ask when it is compatible with this. Never break blocks that look
+      player-built.
+    area:
+      min:
+        x: -208
+        z: -400
+      max:
+        x: -80
+        z: -272
+    start:
+      near:
+        x: -144
+        z: -336
+      equipment:
+        diamond_sword: 1
+        bread: 32
+        iron_helmet: 1
+        iron_chestplate: 1
+        iron_leggings: 1
+        iron_boots: 1
+    context:
+      agent: golem-guard
 
 # Only for an LLM endpoint that needs a key: an existing Secret in the namespace.
 apiKeySecret:
