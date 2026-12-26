@@ -94,6 +94,8 @@ export function createConsole(bots: BotLink[], password?: string, pantry?: Pantr
 
   app.get('/', (_request: unknown, response: any) =>
     response.sendFile(fileURLToPath(new URL('public/index.html', import.meta.url))))
+  app.get('/favicon.svg', (_request: unknown, response: any) =>
+    response.sendFile(fileURLToPath(new URL('public/favicon.svg', import.meta.url))))
 
   app.get('/api/bots', async (_request: unknown, response: any) => {
     const online = (bot: BotLink) => fetch(new URL('/chat?after=9007199254740991', bot.chat), { signal: AbortSignal.timeout(2000) })

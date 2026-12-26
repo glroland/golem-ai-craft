@@ -3,30 +3,58 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Golem console</title>
+<title>Golem Craft</title>
+<link rel="icon" type="image/svg+xml" sizes="any" href="favicon.svg">
+<script>
+  // Before anything is drawn, so a light page does not flash dark. The choice is per browser.
+  let theme
+  try { theme = localStorage.getItem('golem-theme') } catch {}
+  if (theme !== 'light' && theme !== 'dark') theme = matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark'
+  document.documentElement.dataset.theme = theme
+</script>
 <style>
-  :root { --bg: #14171c; --panel: #1f242c; --line: #333b47; --text: #e6e9ee; --dim: #8b95a5; --accent: #5fb36a;
+  /* Colours come from these properties, shared in look with Split Brain and Luminary. Dark is the
+     default; data-theme="light" on <html> swaps them. Literal colours are only for what is drawn
+     over a view, which looks the same in both themes. */
+  :root { color-scheme: dark;
+    --bg: #0b0f17; --surface: #131a26; --surface-2: #1a2333; --border: #263247; --border-strong: #35435c;
+    --text: #e6edf7; --text-muted: #8fa3bf; --accent: #3b82f6; --accent-hover: #5b9bff; --accent-text: #7cb4ff;
+    --on-accent: #fff; --selected: #1c2e4a; --ok: #34d399; --danger: #f87171; --shadow: rgba(0, 0, 0, 0.45);
     --view: 72vh; --chat: 16vh; --strip: 12vh; }
+  :root[data-theme="light"] { color-scheme: light;
+    --bg: #f6f8fb; --surface: #fff; --surface-2: #f1f5fa; --border: #dce6f2; --border-strong: #c3d4e8;
+    --text: #14284a; --text-muted: #5a7399; --accent: #1d4e8c; --accent-hover: #2661b0; --accent-text: #1d4e8c;
+    --selected: #e3edfb; --ok: #16a34a; --danger: #b91c1c; --shadow: rgba(20, 40, 74, 0.18); }
   * { box-sizing: border-box; }
-  body { margin: 0; background: var(--bg); color: var(--text); font: 14px/1.4 system-ui, sans-serif; }
-  header { display: flex; justify-content: space-between; align-items: center; padding: 14px 18px; }
-  h1 { margin: 0; font-size: 16px; }
-  header button, dialog button { padding: 4px 12px; border-radius: 6px; border: 1px solid var(--line); background: var(--panel); color: inherit; font: inherit; cursor: pointer; }
-  dialog { width: min(420px, 90vw); background: var(--panel); color: inherit; border: 1px solid var(--line); border-radius: 8px; padding: 18px; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 14px/1.5 Inter, system-ui, -apple-system, "Segoe UI", sans-serif; -webkit-font-smoothing: antialiased; }
+  button, input { font: inherit; color: inherit; }
+  :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  header { position: sticky; top: 0; z-index: 3; display: flex; align-items: center; gap: 0.75rem; padding: 0.35rem 1rem; background: color-mix(in srgb, var(--surface) 88%, transparent); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); border-bottom: 1px solid var(--border); box-shadow: 0 1px 12px var(--shadow); }
+  h1 { display: flex; align-items: center; gap: 0.5rem; margin: 0 auto 0 0; font-size: 1.15rem; font-weight: 700; letter-spacing: -0.02em; }
+  h1 img { display: block; }
+  h1 span { margin-left: 0.2em; background: linear-gradient(135deg, #8b5cf6, #3b82f6); -webkit-background-clip: text; background-clip: text; color: transparent; }
+  .tilt { display: inline-flex; align-items: center; justify-content: center; width: 1.85rem; height: 1.85rem; padding: 0; border: 1px solid var(--border-strong); border-radius: 6px; background: var(--surface-2); cursor: pointer; transition: border-color 0.15s ease, background-color 0.15s ease, transform 0.3s ease; }
+  .tilt:hover { border-color: var(--accent); background: var(--selected); transform: rotate(20deg); }
+  .tilt[hidden] { display: none; }
+  @media (prefers-reduced-motion: reduce) { .tilt:hover { transform: none; } }
+  dialog { width: min(420px, 90vw); background: var(--surface); color: inherit; border: 1px solid var(--border-strong); border-radius: 8px; padding: 18px; box-shadow: 0 8px 32px var(--shadow); }
   dialog::backdrop { background: #000a; }
-  dialog h2 { margin: 0 0 12px; font-size: 16px; }
+  dialog h2 { margin: 0 0 12px; font-size: 1.2rem; }
   dialog label { display: flex; gap: 8px; align-items: center; }
-  dialog input { flex: none; }
-  dialog p { color: var(--dim); overflow-wrap: anywhere; }
-  #bots { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(340px, 100%), 1fr)); gap: 16px; padding: 0 18px 18px; }
-  .bot { display: flex; flex-direction: column; min-width: 0; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
+  dialog input { flex: none; accent-color: var(--accent); }
+  dialog p { color: var(--text-muted); overflow-wrap: anywhere; }
+  dialog button { padding: 0.35rem 0.75rem; border-radius: 6px; border: 1px solid var(--border-strong); background: var(--surface-2); cursor: pointer; }
+  dialog button:hover { border-color: var(--accent); }
+  #bots { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(340px, 100%), 1fr)); gap: 16px; padding: 16px; }
+  .bot { display: flex; flex-direction: column; min-width: 0; background: var(--surface); border: 1px solid var(--border); border-radius: 8px; overflow: hidden; transition: border-color 0.15s ease, box-shadow 0.15s ease; }
+  .bot:hover { border-color: var(--accent); box-shadow: 0 4px 18px var(--shadow); }
   .screen { position: relative; aspect-ratio: 16 / 9; background: #000; }
   iframe { width: 100%; height: 100%; border: 0; display: block; }
   .open { position: absolute; inset: 0; width: 100%; border: 0; background: transparent; cursor: pointer; }
-  .name { border: 0; background: none; color: inherit; font: inherit; font-weight: 600; padding: 8px; cursor: pointer; }
-  .name::before { content: "●"; color: var(--accent); margin-right: 6px; }
-  .offline .name::before { color: #c25b5b; }
-  .offline .screen::after { content: "offline"; position: absolute; inset: 0; display: grid; place-items: center; background: #000c; color: var(--dim); pointer-events: none; }
+  .name { border: 0; background: none; font-weight: 600; padding: 8px; cursor: pointer; }
+  .name::before { content: "●"; color: var(--ok); margin-right: 6px; }
+  .offline .name::before { color: var(--danger); }
+  .offline .screen::after { content: "offline"; position: absolute; inset: 0; display: grid; place-items: center; background: #000c; color: #8fa3bf; pointer-events: none; }
   #close, #chat, .arrow { display: none; }
 
   /* The detail view moves the same frames about, so no view reloads or connects twice. */
@@ -39,22 +67,27 @@
   .detail .bot.selected { position: fixed; top: 0; left: 0; width: 100%; height: var(--view); border: 0; border-radius: 0; z-index: 1; }
   .detail .selected .open { display: none; }
   .detail .selected .name { cursor: default; }
-  .detail #close { display: block; position: fixed; top: 10px; right: 12px; z-index: 2; width: 36px; height: 36px; border-radius: 50%; border: 1px solid var(--line); background: #000a; color: #fff; font-size: 20px; cursor: pointer; }
-  .detail #chat { display: flex; flex-direction: column; position: fixed; left: 0; right: 0; top: var(--view); height: var(--chat); padding: 6px 12px; background: var(--panel); border-block: 1px solid var(--line); }
+  .detail #close { display: block; position: fixed; top: 10px; right: 12px; z-index: 2; width: 36px; height: 36px; border-radius: 50%; border: 1px solid #35435c; background: #000a; color: #fff; font-size: 20px; cursor: pointer; }
+  .detail #chat { display: flex; flex-direction: column; position: fixed; left: 0; right: 0; top: var(--view); height: var(--chat); padding: 6px 12px; background: var(--surface); border-block: 1px solid var(--border); }
   #log { flex: 1; min-height: 0; overflow-y: auto; margin-bottom: 6px; overflow-wrap: anywhere; }
-  #log b { color: var(--accent); }
-  #log .you b { color: #6fa8ff; }
-  #log .dim { color: var(--dim); }
+  #log b { color: var(--ok); }
+  #log .you b { color: var(--accent-text); }
+  #log .dim { color: var(--text-muted); }
   form { display: flex; gap: 8px; }
-  input { flex: 1; min-width: 0; padding: 6px 10px; border-radius: 6px; border: 1px solid var(--line); background: var(--bg); color: inherit; font: inherit; }
-  form button { padding: 6px 16px; border-radius: 6px; border: 0; background: var(--accent); color: #08210c; font-weight: 600; cursor: pointer; }
-  .detail .arrow { display: block; position: fixed; bottom: 0; height: var(--strip); width: 30px; border: 0; background: none; color: var(--dim); font-size: 22px; cursor: pointer; }
+  #text { flex: 1; min-width: 0; padding: 6px 10px; border-radius: 6px; border: 1px solid var(--border-strong); background: var(--surface-2); }
+  #chat form button { padding: 6px 16px; border-radius: 6px; border: 0; background: var(--accent); color: var(--on-accent); font-weight: 600; cursor: pointer; }
+  #chat form button:hover { background: var(--accent-hover); }
+  .detail .arrow { display: block; position: fixed; bottom: 0; height: var(--strip); width: 30px; border: 0; background: none; color: var(--text-muted); font-size: 22px; cursor: pointer; }
   #left { left: 2px; }
   #right { right: 2px; }
 </style>
 </head>
 <body>
-<header><h1>Golem console</h1><button id="open-settings" hidden>Settings</button></header>
+<header>
+  <h1><img src="favicon.svg" alt="" width="28" height="28"><div>Golem<span>Craft</span></div></h1>
+  <button class="tilt" id="open-settings" title="Settings" aria-label="Settings" hidden>⚙</button>
+  <button class="tilt" id="theme"></button>
+</header>
 <dialog id="settings" aria-labelledby="settings-title">
   <h2 id="settings-title">Settings</h2>
   <label><input type="checkbox" id="pantry"> Keep the supply chest filled</label>
@@ -217,6 +250,22 @@ $('pantry').onchange = async () => {
 }
 // There is nothing to set on a console started without a pantry.
 void fetch('api/settings/pantry').then((reply) => { $('open-settings').hidden = !reply.ok }, () => {})
+
+function showTheme() {
+  const light = document.documentElement.dataset.theme === 'light'
+  const label = light ? 'Switch to dark theme' : 'Switch to light theme'
+  $('theme').textContent = light ? '☾' : '☀'
+  $('theme').title = label
+  $('theme').setAttribute('aria-label', label)
+}
+$('theme').onclick = () => {
+  const theme = document.documentElement.dataset.theme === 'light' ? 'dark' : 'light'
+  document.documentElement.dataset.theme = theme
+  // Storage throws in private windows; the choice then just does not last.
+  try { localStorage.setItem('golem-theme', theme) } catch {}
+  showTheme()
+}
+showTheme()
 
 $('close').onclick = close
 $('left').onclick = () => $('bots').scrollBy({ left: -300 })

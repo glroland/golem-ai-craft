@@ -38,6 +38,7 @@ test('the console relays chat and live data, behind the password', async (t) => 
   assert.deepEqual(await (await get('/api/bots')).json(), [{ key: 'scout', name: 'Scout', online: true }])
   assert.equal(await (await get('/view/scoutsocket.io/?EIO=4')).text(), 'viewer got /socket.io/?EIO=4')
   assert.match(await (await get('/view/scout')).text(), /Prismarine Viewer/)
+  assert.equal((await get('/favicon.svg')).headers.get('content-type'), 'image/svg+xml')
   assert.equal((await get('/view/nobody')).status, 404)
 
   assert.equal((await post(JSON.stringify({ text: 'come here' }))).status, 202)
