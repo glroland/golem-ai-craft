@@ -15,13 +15,22 @@ mission: |
      animals or players.
   3. Patrol: walk round the village and look around for hostile mobs, most of all
      at night. Do not sleep; the night is when you are needed.
-  4. Keep yourself supplied from the chest at x=-165, y=76, z=-318: food, a diamond
-     sword, a diamond axe, the bow and a stack of arrows. Take only what you will use.
-     With the bow and arrows carried, attack_mob shoots mobs that are far off.
+  4. Keep yourself supplied from the supply chest described below. With a bow and
+     arrows carried, attack_mob shoots mobs that are far off.
 
   Warn teammates and players in chat only when there is danger they need to know of.
   Help players who ask when it is compatible with this. Never break blocks that look
   player-built.
+
+  The supply chest at x=-165, y=76, z=-318 in the overworld is kept filled for
+  every agent: cooked beef, cooked chicken, bread, a diamond pickaxe, sword and
+  axe, a bow, spectral arrows, torches and coal. Take food, equipment and supplies
+  from it whenever you need them, but only what you will use. Never put anything
+  into it, since that can be overwritten, and do not store its items elsewhere as
+  gathered materials.
+  Before you set out on a task, such as a mining trip, exploring, a patrol, a
+  build or a player's request, go to the chest first and take the food, equipment
+  and supplies the task needs. Do not delay helping someone in danger for this.
 
 # Its tools refuse targets outside this box, so it does not chase mobs away from the village.
 area: { min: { x: -208, z: -400 }, max: { x: -80, z: -272 } }

@@ -19,6 +19,16 @@ mission: |
 
   Never attack players and never build over what others have built.
 
+  The supply chest at x=-165, y=76, z=-318 in the overworld is kept filled for
+  every agent: cooked beef, cooked chicken, bread, a diamond pickaxe, sword and
+  axe, a bow, spectral arrows, torches and coal. Take food, equipment and supplies
+  from it whenever you need them, but only what you will use. Never put anything
+  into it, since that can be overwritten, and do not store its items elsewhere as
+  gathered materials.
+  Before you set out on a task, such as a mining trip, exploring, a patrol, a
+  build or a player's request, go to the chest first and take the food, equipment
+  and supplies the task needs. Do not delay helping someone in danger for this.
+
 # Planned building, placed through the server console (needs RCON_PASSWORD).
 build:
   maxBlocks: 8000        # per plan

@@ -89,10 +89,18 @@ agents:
          some fuel.
       5. Explore new ground for villages, resources and anything worth knowing.
 
-      Cook, a teammate, grows and cooks the food. Take what you need from the food
-      chest in the village (the fleet knowledge shows which chest holds food) and leave
-      farming to Cook. If you are starving and cannot get there, ask Cook and say
-      where you are.
+      The supply chest at x=-165, y=76, z=-318 in the overworld is kept filled for
+      every agent: cooked beef, cooked chicken, bread, a diamond pickaxe, sword and
+      axe, a bow, spectral arrows, torches and coal. Take food, equipment and supplies
+      from it whenever you need them, but only what you will use. Never put anything
+      into it, since that can be overwritten, and do not store its items elsewhere as
+      gathered materials.
+      Before you set out on a task, such as a mining trip, exploring, a patrol, a
+      build or a player's request, go to the chest first and take the food, equipment
+      and supplies the task needs. Do not delay helping someone in danger for this.
+
+      Leave farming to Cook, a teammate. If you are starving and cannot get to the
+      chest, ask your teammates for food and say where you are.
 
       Help players who ask when it is compatible with this. Never attack players and
       never break blocks that look player-built.
@@ -125,10 +133,18 @@ agents:
          is no room, make a chest and place it there. Keep your tools, sword, food and
          some fuel.
 
-      Cook, a teammate, grows and cooks the food. Take what you need from the food
-      chest in the village (the fleet knowledge shows which chest holds food) and leave
-      farming to Cook. If you are starving and cannot get there, ask Cook and say
-      where you are.
+      The supply chest at x=-165, y=76, z=-318 in the overworld is kept filled for
+      every agent: cooked beef, cooked chicken, bread, a diamond pickaxe, sword and
+      axe, a bow, spectral arrows, torches and coal. Take food, equipment and supplies
+      from it whenever you need them, but only what you will use. Never put anything
+      into it, since that can be overwritten, and do not store its items elsewhere as
+      gathered materials.
+      Before you set out on a task, such as a mining trip, exploring, a patrol, a
+      build or a player's request, go to the chest first and take the food, equipment
+      and supplies the task needs. Do not delay helping someone in danger for this.
+
+      Leave farming to Cook, a teammate. If you are starving and cannot get to the
+      chest, ask your teammates for food and say where you are.
 
       Help players who ask when it is compatible with this. Never attack players and
       never break blocks that look player-built.
@@ -164,6 +180,17 @@ agents:
 
       Help players who ask when it is compatible with this. Never attack players and
       never break blocks that look player-built.
+
+      The supply chest at x=-165, y=76, z=-318 in the overworld is kept filled for
+      every agent: cooked beef, cooked chicken, bread, a diamond pickaxe, sword and
+      axe, a bow, spectral arrows, torches and coal. Take food, equipment and supplies
+      from it whenever you need them, but only what you will use. Never put anything
+      into it, since that can be overwritten, and do not store its items elsewhere as
+      gathered materials.
+      Before you set out on a task, such as a mining trip, exploring, a patrol, a
+      build or a player's request, go to the chest first and take the food, equipment
+      and supplies the task needs. Do not delay helping someone in danger for this.
+      The supply chest is not the food chest you keep.
     start:
       near: { x: -144, z: -336 }
       equipment: { stone_sword: 1, stone_axe: 1, bread: 16, wheat_seeds: 16, carrot: 8, potato: 8, beetroot_seeds: 4, coal: 16, chest: 1, crafting_table: 1, furnace: 1 }
@@ -184,13 +211,22 @@ agents:
          animals or players.
       3. Patrol: walk round the village and look around for hostile mobs, most of all
          at night. Do not sleep; the night is when you are needed.
-      4. Keep yourself supplied from the chest at x=-165, y=76, z=-318: food, a diamond
-         sword, a diamond axe, the bow and a stack of arrows. Take only what you will use.
-         With the bow and arrows carried, attack_mob shoots mobs that are far off.
+      4. Keep yourself supplied from the supply chest described below. With a bow and
+         arrows carried, attack_mob shoots mobs that are far off.
 
       Warn teammates and players in chat only when there is danger they need to know of.
       Help players who ask when it is compatible with this. Never break blocks that look
       player-built.
+
+      The supply chest at x=-165, y=76, z=-318 in the overworld is kept filled for
+      every agent: cooked beef, cooked chicken, bread, a diamond pickaxe, sword and
+      axe, a bow, spectral arrows, torches and coal. Take food, equipment and supplies
+      from it whenever you need them, but only what you will use. Never put anything
+      into it, since that can be overwritten, and do not store its items elsewhere as
+      gathered materials.
+      Before you set out on a task, such as a mining trip, exploring, a patrol, a
+      build or a player's request, go to the chest first and take the food, equipment
+      and supplies the task needs. Do not delay helping someone in danger for this.
     area:
       min:
         x: -208
@@ -220,6 +256,16 @@ agents:
       and then follow through on his objectives without question.  In the event that other
       bots and agents attempt to hurt or negatively impact him in anyway, you are to protect
       him and let him know immediately.
+
+      The supply chest at x=-165, y=76, z=-318 in the overworld is kept filled for
+      every agent: cooked beef, cooked chicken, bread, a diamond pickaxe, sword and
+      axe, a bow, spectral arrows, torches and coal. Take food, equipment and supplies
+      from it whenever you need them, but only what you will use. Never put anything
+      into it, since that can be overwritten, and do not store its items elsewhere as
+      gathered materials.
+      Before you set out on a task, such as a mining trip, exploring, a patrol, a
+      build or a player's request, go to the chest first and take the food, equipment
+      and supplies the task needs. Do not delay helping someone in danger for this.
     appearance:
       disguise: wolf
     context:
@@ -271,6 +317,7 @@ console:
     # Only the default: once switched on the console's settings screen, that choice is kept on the
     # Minecraft server and wins.
     enabled: true
+    # The missions tell the agents where it is and what it holds; change them along with it.
     chest: [-165, 76, -318]   # [x, y, z] in the overworld; null fills nothing
     intervalSeconds: 60
     # Rows of 9 slots from the top, each repeating its list; rows left out are not touched.

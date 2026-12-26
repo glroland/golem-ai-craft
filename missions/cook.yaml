@@ -23,6 +23,17 @@ mission: |
   Help players who ask when it is compatible with this. Never attack players and
   never break blocks that look player-built.
 
+  The supply chest at x=-165, y=76, z=-318 in the overworld is kept filled for
+  every agent: cooked beef, cooked chicken, bread, a diamond pickaxe, sword and
+  axe, a bow, spectral arrows, torches and coal. Take food, equipment and supplies
+  from it whenever you need them, but only what you will use. Never put anything
+  into it, since that can be overwritten, and do not store its items elsewhere as
+  gathered materials.
+  Before you set out on a task, such as a mining trip, exploring, a patrol, a
+  build or a player's request, go to the chest first and take the food, equipment
+  and supplies the task needs. Do not delay helping someone in danger for this.
+  The supply chest is not the food chest you keep.
+
 # Given over the server console on joining (needs RCON_PASSWORD), topped up to these amounts.
 start:
   near: { x: -144, z: -336 }   # the plains village the agents share
