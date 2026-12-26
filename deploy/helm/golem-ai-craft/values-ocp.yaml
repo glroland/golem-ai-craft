@@ -135,10 +135,10 @@ agents:
     start:
       near: { x: -144, z: -336 }
       equipment: { stone_sword: 1, stone_pickaxe: 1, bread: 16 }
-  miner2: { <<: *miner, name: Miner2, context: { agent: golem-miner2 } }
-  miner3: { <<: *miner, name: Miner3, context: { agent: golem-miner3 } }
-  miner4: { <<: *miner, name: Miner4, context: { agent: golem-miner4 } }
-  miner5: { <<: *miner, name: Miner5, context: { agent: golem-miner5 } }
+  miner2: { <<: *miner, enabled: false, name: Miner2, context: { agent: golem-miner2 } }
+  miner3: { <<: *miner, enabled: false, name: Miner3, context: { agent: golem-miner3 } }
+  miner4: { <<: *miner, enabled: false, name: Miner4, context: { agent: golem-miner4 } }
+  miner5: { <<: *miner, enabled: false, name: Miner5, context: { agent: golem-miner5 } }
   cook:
     enabled: true
     name: Cook
