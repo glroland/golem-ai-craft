@@ -60,6 +60,19 @@ spec:
           env:
             - name: PORT
               value: "8080"
+            {{- with .Values.console.pantry }}
+            # The food chest the console keeps full, over the server console.
+            {{- $rcon := $.Values.config.rcon | default dict }}
+            - name: PANTRY
+              value: {{ merge (dict "host" ($rcon.host | default $.Values.config.server.host) "port" ($rcon.port | default 25575)) . | toJson | quote }}
+            {{- if $.Values.rconSecret.name }}
+            - name: RCON_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: {{ $.Values.rconSecret.name }}
+                  key: {{ $.Values.rconSecret.key }}
+            {{- end }}
+            {{- end }}
             {{- with .Values.console.passwordSecret }}
             {{- if .name }}
             # Sign-in is required once this Secret exists (restart the pod after creating it).

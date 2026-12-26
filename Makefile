@@ -36,7 +36,7 @@ run: $(TMP) $(LOGS) node_modules ## Start an agent (AGENT=scout)
 	bash -c 'set -o pipefail; node --env-file-if-exists=.env --import tsx src/index.ts "$$1" 2>&1 | tee -i "$$2"' run "$(MISSION)" "$$log"
 
 console: $(TMP) node_modules ## Web console for one local agent run with VIEWER_PORT=3007 CHAT_PORT=3008
-	@node --import tsx src/console/server.ts $(BOTS)
+	@node --env-file-if-exists=.env --import tsx src/console/server.ts $(BOTS)
 
 new: ## Create a mission file from scout.yaml (AGENT=name)
 	@test ! -e $(MISSION) || { echo "$(MISSION) already exists"; exit 1; }

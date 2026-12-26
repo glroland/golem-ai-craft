@@ -13,7 +13,9 @@ import { timingSafeEqual, createHash } from 'node:crypto'
 import { promisify } from 'node:util'
 import { gzip } from 'node:zlib'
 import { z } from 'zod'
+import { rcon } from '../rcon.ts'
 import { drawingScript, publicDir } from '../viewer.ts'
+import { createPantry, pantryConfig, type Pantry } from './pantry.ts'
 
 const require = createRequire(import.meta.url)
 
@@ -38,7 +40,7 @@ function allowed(request: IncomingMessage, password: string | undefined): boolea
 /** socket.io is told to connect to the page's path + "socket.io", so this names the agent. */
 const SOCKET = /^\/view\/([a-z0-9-]+?)socket\.io(\/.*)$/
 
-export function createConsole(bots: BotLink[], password?: string) {
+export function createConsole(bots: BotLink[], password?: string, pantry?: Pantry) {
   const express = require('express')
   const compression = require('compression')
   const find = (key: string) => bots.find((b) => b.key === key)
@@ -99,6 +101,21 @@ export function createConsole(bots: BotLink[], password?: string) {
     response.json(await Promise.all(bots.map(async (b) => ({ key: b.key, name: b.name, online: await online(b) }))))
   })
 
+  app.get('/api/settings/pantry', async (_request: unknown, response: any) =>
+    pantry ? response.json(await pantry.status()) : response.status(404).end())
+  // Only JSON, which another site cannot send with the browser's sign-in without asking first.
+  app.post('/api/settings/pantry', express.json(), async (request: any, response: any) => {
+    if (!pantry) return response.status(404).end()
+    const body = z.strictObject({ enabled: z.boolean() }).safeParse(request.body)
+    if (!request.is('application/json') || !body.success) return response.status(400).end()
+    try {
+      await pantry.setEnabled(body.data.enabled)
+    } catch (error) {
+      return response.status(502).json({ problem: (error as Error).message })
+    }
+    response.json(await pantry.status())
+  })
+
   app.all('/api/bots/:key/chat', (request: any, response: any) => {
     const bot = find(request.params.key)
     if (!bot) return response.status(404).end()
@@ -147,6 +164,13 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   if (!password) console.warn('[console] CONSOLE_PASSWORD is not set: anyone who can reach this can instruct the agents')
   // Without a password, a local run is for this machine only.
   const host = password || process.env.KUBERNETES_SERVICE_HOST ? undefined : '127.0.0.1'
-  createConsole(bots, password).listen(port, host, () => console.log(`[console] http://localhost:${port}, ${bots.length} agents`))
+  let pantry: Pantry | undefined
+  if (process.env.PANTRY) {
+    const config = pantryConfig.parse(JSON.parse(process.env.PANTRY))
+    const secret = process.env.RCON_PASSWORD
+    pantry = createPantry(config, secret ? (commands) => rcon(config.host, config.port, secret, commands) : undefined)
+    pantry.start()
+  }
+  createConsole(bots, password, pantry).listen(port, host, () => console.log(`[console] http://localhost:${port}, ${bots.length} agents`))
   process.once('SIGTERM', () => process.exit(0))
 }

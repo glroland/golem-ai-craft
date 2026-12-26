@@ -141,7 +141,7 @@ agents:
   miner4: { <<: *miner, enabled: false, name: Miner4, context: { agent: golem-miner4 } }
   miner5: { <<: *miner, enabled: false, name: Miner5, context: { agent: golem-miner5 } }
   cook:
-    enabled: true
+    enabled: false
     name: Cook
     context: { agent: golem-cook }
     mission: |
@@ -204,6 +204,20 @@ viewer:
 console:
   enabled: true
   chatPort: 3008   # on each agent; only the console may reach it
+  # A chest the console keeps stocked, over RCON (needs rconSecret), with no agent. The food is
+  # made from nothing and anything else in the rows listed is overwritten. Needs an image.tag that has it.
+  pantry:
+    # Only the default: once switched on the console's settings screen, that choice is kept on the
+    # Minecraft server and wins.
+    enabled: true
+    chest: [-165, 76, -318]   # [x, y, z] in the overworld; null fills nothing
+    intervalSeconds: 60
+    # Rows of 9 slots from the top, each repeating its list; rows left out are not touched.
+    rows:
+      - [cooked_beef, cooked_chicken, bread]
+      - [diamond_pickaxe, diamond_sword, diamond_axe,
+         "bow[enchantments={power:5,punch:2,flame:1,unbreaking:3,mending:1}]", spectral_arrow,
+         torch, coal, coal, coal]
   # Create this Secret to require signing in (any user name), then restart the console:
   #   oc create secret generic golem-console -n golem-ai-craft --from-literal=password=...
   passwordSecret:

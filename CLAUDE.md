@@ -69,6 +69,8 @@ Behavior that spans files:
 - **Console** (`src/console/`): a second program in the same image. It serves the viewer page and
   assets itself and proxies each agent's live data and chat. `src/chatlink.ts` is the agent's end;
   its port takes instructions, so it is never routed and the chart's NetworkPolicy guards it.
+- **Pantry** (`src/console/pantry.ts`): the console itself keeps a supply chest stocked over RCON. Its
+  on/off setting lives on the server's scoreboard, since the console pod has no disk.
 - Chat output goes through `toChatLines`, which strips leading `/` so the model cannot run server
   commands.
 

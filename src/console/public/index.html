@@ -9,7 +9,15 @@
     --view: 72vh; --chat: 16vh; --strip: 12vh; }
   * { box-sizing: border-box; }
   body { margin: 0; background: var(--bg); color: var(--text); font: 14px/1.4 system-ui, sans-serif; }
-  h1 { margin: 0; padding: 14px 18px; font-size: 16px; }
+  header { display: flex; justify-content: space-between; align-items: center; padding: 14px 18px; }
+  h1 { margin: 0; font-size: 16px; }
+  header button, dialog button { padding: 4px 12px; border-radius: 6px; border: 1px solid var(--line); background: var(--panel); color: inherit; font: inherit; cursor: pointer; }
+  dialog { width: min(420px, 90vw); background: var(--panel); color: inherit; border: 1px solid var(--line); border-radius: 8px; padding: 18px; }
+  dialog::backdrop { background: #000a; }
+  dialog h2 { margin: 0 0 12px; font-size: 16px; }
+  dialog label { display: flex; gap: 8px; align-items: center; }
+  dialog input { flex: none; }
+  dialog p { color: var(--dim); overflow-wrap: anywhere; }
   #bots { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(340px, 100%), 1fr)); gap: 16px; padding: 0 18px 18px; }
   .bot { display: flex; flex-direction: column; min-width: 0; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
   .screen { position: relative; aspect-ratio: 16 / 9; background: #000; }
@@ -23,7 +31,7 @@
 
   /* The detail view moves the same frames about, so no view reloads or connects twice. */
   .detail { overflow: hidden; }
-  .detail h1 { display: none; }
+  .detail header { display: none; }
   .detail #bots { position: fixed; left: 36px; right: 36px; bottom: 0; height: var(--strip); display: flex; gap: 8px; padding: 6px 0; overflow-x: auto; scroll-behavior: smooth; }
   .detail .bot { flex: none; width: calc((var(--strip) - 40px) * 16 / 9); min-width: 120px; }
   .detail .screen { flex: 1; aspect-ratio: auto; min-height: 0; }
@@ -46,7 +54,13 @@
 </style>
 </head>
 <body>
-<h1>Golem console</h1>
+<header><h1>Golem console</h1><button id="open-settings" hidden>Settings</button></header>
+<dialog id="settings" aria-labelledby="settings-title">
+  <h2 id="settings-title">Settings</h2>
+  <label><input type="checkbox" id="pantry"> Keep the supply chest filled</label>
+  <p id="pantry-note" aria-live="polite"></p>
+  <form method="dialog"><button>Close</button></form>
+</dialog>
 <main id="bots"></main>
 <button id="close" title="Back to all agents (Esc)" aria-label="Close">×</button>
 <section id="chat">
@@ -153,7 +167,7 @@ async function readStatus() {
   }
 }
 
-document.querySelector('form').addEventListener('submit', async (event) => {
+document.querySelector('#chat form').addEventListener('submit', async (event) => {
   event.preventDefault()
   const text = $('text').value.trim()
   if (!text || !selected) return
@@ -166,6 +180,43 @@ document.querySelector('form').addEventListener('submit', async (event) => {
     addLine('', 'Not sent: the agent cannot be reached.', 'dim')
   } else await readChat()
 })
+
+function showPantry({ enabled, chest, problem }) {
+  $('pantry').checked = enabled === true
+  $('pantry').disabled = enabled === null
+  const where = chest ? `Chest at x=${chest[0]}, y=${chest[1]}, z=${chest[2]}.` : ''
+  $('pantry-note').textContent = [where, problem].filter(Boolean).join(' ')
+}
+async function readPantry(options) {
+  try {
+    const reply = await fetch('api/settings/pantry', options)
+    const data = await reply.json()
+    if (!reply.ok) throw new Error(data.problem)
+    showPantry(data)
+    return true
+  } catch {
+    return false
+  }
+}
+$('open-settings').onclick = async () => {
+  $('pantry').disabled = true
+  $('pantry-note').textContent = 'Loading…'
+  $('settings').showModal()
+  if (!await readPantry()) $('pantry-note').textContent = 'The setting cannot be read.'
+}
+$('pantry').onchange = async () => {
+  const enabled = $('pantry').checked
+  $('pantry').disabled = true
+  const saved = await readPantry({
+    method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ enabled }),
+  })
+  if (saved) return
+  $('pantry').checked = !enabled
+  $('pantry').disabled = false
+  $('pantry-note').textContent = 'Not saved: the server cannot be reached.'
+}
+// There is nothing to set on a console started without a pantry.
+void fetch('api/settings/pantry').then((reply) => { $('open-settings').hidden = !reply.ok }, () => {})
 
 $('close').onclick = close
 $('left').onclick = () => $('bots').scrollBy({ left: -300 })

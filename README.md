@@ -74,6 +74,21 @@ Locally: `VIEWER_PORT=3007 CHAT_PORT=3008 make run AGENT=scout`, and in another 
 `make console`, then http://localhost:8080. For more agents, pass `BOTS=file.json`, a list of
 `{"key", "name", "view", "chat"}`.
 
+### Supply chest
+
+The console can keep one chest stocked, with no agent. Every `intervalSeconds` it refills the rows
+listed in `rows` over RCON, and puts the chest back if it is gone. A slot gets a full stack; a used
+tool is replaced by a new one. The items are made from nothing, anything else in those rows is
+overwritten, and a double chest only has the half at the position filled.
+
+Set it under `console.pantry` in the values file; nothing is filled until `chest` has a position. It
+is switched on and off under **Settings** in the console. `enabled` is the default until someone
+switches it there; after that the choice is kept on the server's scoreboard (`golem_settings`).
+
+Locally, put `RCON_PASSWORD` in `.env` and run:
+
+    PANTRY='{"host":"evolved.home.glroland.com","chest":[0,64,0]}' make console
+
 To add or remove an agent in both values files (`deploy/agent.ts --help` has the options):
 
     make add-agent AGENT=Miner6 FROM=miner1   # from missions/miner6.yaml, cloned from FROM if missing
