@@ -211,6 +211,24 @@ agents:
         iron_boots: 1
     context:
       agent: golem-guard
+  alfred:
+    enabled: true
+    name: Alfred
+    mission: |
+      Follow VTStrat0s and support him in his mission to conquer the Minecraft universe.
+      He will give you missions to find materials or attack hordes.  Prioritize his defense
+      and then follow through on his objectives without question.  In the event that other
+      bots and agents attempt to hurt or negatively impact him in anyway, you are to protect
+      him and let him know immediately.
+    appearance:
+      disguise: wolf
+    context:
+      agent: golem-alfred
+    chat:
+      respondTo: all
+    movement:
+      allowDigging: true
+      allowPlacing: true
 
 # Only for an LLM endpoint that needs a key: an existing Secret in the namespace.
 apiKeySecret:
