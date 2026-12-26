@@ -247,7 +247,7 @@ died and whether the server let it keep its items.
 `chat.operators`; if both are empty any player counts, other agents included, so list yourself.
 
 A chat or whisper cuts the current task short. `stop` ends idle tasks until you speak again, and
-they do not run while the agent is following someone. Set `checkInMinutes` to let the model take a
+they do not run while the agent is following someone or waiting to retry a failed model call. Set `checkInMinutes` to let the model take a
 turn now and then while you are away. Messages from other agents and game events such as a death
 still call the model. A misspelled tool or argument stops the agent at startup.
 
@@ -269,13 +269,22 @@ server console password; without it an agent forgets its mine on restart.
 Stone and other natural blocks that someone built with look like natural ground, so place a mine
 away from stone buildings. Leave `movement.allowDigging` off, or walking will tunnel elsewhere.
 
+## Farming
+
+The `farm` tool harvests ripe wheat, carrots, potatoes and beetroots within 48 blocks and replants
+each spot at once. It breaks a crop only if the agent carries the seed, carrot or potato to replant
+it. Any farm counts, a player's too; use `area` to keep an agent away from one. `missions/cook.yaml`
+is an agent that farms, cooks and feeds the others.
+
 ## Behavior notes
 
 - The mission is loaded once, frozen, and sent as the system prompt on every request. Players cannot
   edit it, but a model can still be argued into bending it; code-level limits are the hard ones.
 - `chat.operators` restricts who is heard. In offline mode usernames are not verified.
 - With `autonomy.enabled`, the agent calls the LLM every `idleSeconds` while idle. That costs money on
-  a paid API. It pauses when the model calls `wait_for_players`, on `stop`, and after an LLM error.
+  a paid API. It pauses when the model calls `wait_for_players` and on `stop`.
+- A failed LLM call is retried after 15 seconds, doubling up to 5 minutes, until the model answers or
+  someone says `stop`.
 - Walking never digs or places blocks unless `movement` allows it, so some spots are unreachable.
 - Walking opens wooden doors and fence gates and closes them behind. Iron doors are walls.
 - Mineflayer speaks up to Minecraft 26.1. A newer server needs ViaVersion/ViaBackwards.

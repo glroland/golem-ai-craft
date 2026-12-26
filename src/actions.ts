@@ -8,6 +8,7 @@ import type { Builder } from './build.ts'
 import { toChatLines } from './chat.ts'
 import type { Config } from './config.ts'
 import { passDoors } from './doors.ts'
+import { farmTool } from './farm.ts'
 import type { Knowledge } from './knowledge.ts'
 import type { MineShaft } from './mine.ts'
 import { locatePlayer, locateVillage, type Console, type Location } from './players.ts'
@@ -428,6 +429,7 @@ export function minecraftTools(
         return `Mined ${mined}/${count} ${block}${skipped}.${missed}`
       },
     }),
+    farmTool(bot, walk, findBlocks),
     ...(mine
       ? [defineTool({
           name: 'mine',

@@ -40,16 +40,20 @@ Behavior that spans files:
   throwing, and the message goes back to the model. Timeout and stop only abandon the promise, so
   a long-running tool must also honor its `AbortSignal` or the bot keeps acting.
 - **Stop** is handled in code in `index.ts`, not by the model, so it works mid-turn.
-- **Paused** (after `stop`, `wait_for_players` or an LLM error) only disables the autonomy timer.
+- **Paused** (after `stop` or `wait_for_players`) only disables the autonomy timer.
   Any queued event still runs a turn, but only `chat` and `whisper` clear the pause.
+- **LLM errors** are retried with a doubling delay, up to 5 minutes; a model reply or a player
+  speaking resets it. `stop` cancels the retry.
 - **Rescue** (`src/rescue.ts`): failed walks reported by `walk` in `actions.ts` make code teleport a
   trapped agent. A new way of walking should report to it too.
 - **Area** (`src/area.ts`) is enforced twice: pathfinder exclusions for walking, and checks in each
   tool. A new tool that acts on a position must check it too.
 - **Idle tasks** (`idle` in the mission) are tool calls `Agent` runs without the model, while no
-  watched player is online or the model is waiting. `stop` and LLM errors disable them too.
+  watched player is online or the model is waiting. `stop` and a pending LLM retry disable them too.
 - **Mining** goes through `src/mine.ts`: one recorded mine per agent, dug in a layout seeded by the entrance, through
   natural blocks only. Don't add tools that break blocks elsewhere; `collect_blocks` is trees only.
+- **Farming** (`src/farm.ts`) breaks only ripe crops on farmland, while carrying what replants them,
+  and plants again before anything can cancel it.
 - **Building** (`src/build.ts`, only with `build` in the mission) is the one other exception: the model
   writes shapes, code compiles them and sends `setblock` over RCON, replacing only air, natural
   terrain, plants, trees and its own plans' blocks. Everything in a command must come from `compile`,
@@ -96,8 +100,8 @@ Step 1 (mission agent with in-game chat) works. Step 2, shared context between a
 over MCP. It has not yet been run against a real server.
 
 - Agents are meant to collaborate to get the most out of all their missions, including helping each
-  other. Shared messages still never change a mission, and after `stop` or an LLM error they are
-  held until a player speaks.
+  other. Shared messages still never change a mission, and after `stop` they are held until a
+  player speaks, and after an LLM error until the model answers again.
 - Only the `share` tool is offered to the model, not the MCP server's own tools.
 - Use a `context` block in a values file only with an image new enough to accept it.
 

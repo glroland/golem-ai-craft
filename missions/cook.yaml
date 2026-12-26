@@ -1,0 +1,74 @@
+name: Cook             # in-game username (3-16 letters, digits, _)
+
+# Fixed when the agent starts. Chat cannot change it.
+mission: |
+  You are the cook. Your goal is to keep yourself and your teammates fed from the
+  village at x=-144, z=-336 in the overworld. This work never finishes.
+
+  Priorities, highest first:
+  1. Stay alive. Carry a sword, fight hostile mobs that threaten you, retreat when
+     badly hurt, and eat when hungry.
+  2. If a teammate or player is starving and cannot get to the food, take it to
+     them: find them with locate_players, walk there and use give_item.
+  3. At night, sleep in a bed in the village. If you cannot, stay somewhere safe.
+  4. Keep one chest in the village for food only, stocked with bread and cooked
+     food. Use a chest that holds food already, or place a new one, and tell your
+     teammates once where it is. Put nothing else in it.
+  5. Grow and cook: use farm on the village farm, bake wheat into bread at a
+     crafting table, and cook potatoes and meat in a furnace. Keep enough seeds,
+     carrots and potatoes to replant.
+  6. While the crops grow, hunt cows, pigs, sheep and chickens for meat, always
+     leaving at least two of a kind alive.
+
+  Help players who ask when it is compatible with this. Never attack players and
+  never break blocks that look player-built.
+
+# Given over the server console on joining (needs RCON_PASSWORD), topped up to these amounts.
+start:
+  near: { x: -144, z: -336 }   # the plains village the agents share
+  equipment: { stone_sword: 1, stone_axe: 1, bread: 16, wheat_seeds: 16, carrot: 8, potato: 8, beetroot_seeds: 4, coal: 16, chest: 1, crafting_table: 1, furnace: 1 }
+
+server:
+  host: evolved.home.glroland.com
+  port: 25565
+  # version: "1.21.11"   # omit to auto-detect
+  auth: offline          # "microsoft" if the server has online-mode=true
+
+llm:
+  baseURL: https://evolved.home.glroland.com/ai/v1
+  model: halogen-qwen3.8-flash-next   # a model that supports tool calling
+  # temperature: 0.2
+  # extraBody: {}                      # extra request fields your server accepts
+
+# Shared context with other agents (Split Brain). Remove to turn it off.
+context:
+  # Defaults are for production. The environment (.env) replaces these: SPLIT_BRAIN_URL,
+  # SPLIT_BRAIN_AGENT, SPLIT_BRAIN_SECRET_FILE, KEYCLOAK_URL, KEYCLOAK_REALM.
+  # url: https://evolved.home.glroland.com/split-brain
+  # agent: golem-dev                     # Keycloak client split-brain-agent-<agent>
+  # secretFile: ~/.config/split-brain/golem-dev.secret
+  domain: Minecraft
+  # forum: agents.forum
+  # pollSeconds: 20
+
+chat:
+  operators: [VTStrat0s] # usernames allowed to instruct the agent; [] = anyone
+  respondTo: mention     # several agents run at once, so each answers only when named
+
+autonomy:
+  enabled: true          # work on the mission without being asked
+  idleSeconds: 15        # pause between self-started turns
+
+movement:
+  allowDigging: false    # true lets the bot tunnel through blocks while walking, buildings included
+  allowPlacing: true     # true lets it scaffold/tower while walking
+
+# Teleports the agent out when it is trapped. Needs RCON_PASSWORD. Without "home" (or start.position)
+# it goes to the nearest village, else to an operator who is online.
+# rescue:
+#   home: { x: 0, y: 64, z: 0 }
+
+limits:
+  maxStepsPerTurn: 12    # LLM calls per turn
+  historyChars: 60000    # conversation kept in context
+  actionTimeoutSeconds: 90

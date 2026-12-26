@@ -30,6 +30,10 @@ const BUILDER = `
   what others report about it with log_progress. Return to your own project afterwards.
 - The plans in [status] are saved. After a restart, carry on with them; do not plan them again.`
 
+/** Waits after model errors double from the first to the longest. */
+const FIRST_RETRY_MS = 15_000
+const LONGEST_RETRY_MS = 5 * 60_000
+
 const BEHAVIOR = {
   passive: '\n- You are passive: act when a player or teammate asks, and otherwise stay put.',
   active: '',
@@ -71,8 +75,12 @@ export class Agent {
   private turns: Message[][] = []
   private notes: string[] = []
   private paused = false
-  /** Stopped by a player or an error: shared messages wait until a player speaks. */
+  /** Stopped by a player: shared messages wait until a player speaks. */
   private stopped = false
+  /** When to try the model again after it failed; unset while it is answering. */
+  private retryAt?: number | undefined
+  private failures = 0
+  private firstRetryMs: number
   private held: AgentEvent[] = []
   private abort = new AbortController()
   private tools: Tool[]
@@ -100,6 +108,8 @@ export class Agent {
     busy?: () => boolean
     /** What the fleet has recorded, shown to the model with the status. */
     knowledge?: () => string
+    /** The wait before the first retry after a model error. */
+    firstRetryMs?: number
   }) {
     this.config = deps.config
     this.inbox = deps.inbox
@@ -108,6 +118,7 @@ export class Agent {
     this.online = deps.online ?? (() => [])
     this.busy = deps.busy ?? (() => false)
     this.knowledge = deps.knowledge ?? (() => '')
+    this.firstRetryMs = deps.firstRetryMs ?? FIRST_RETRY_MS
     this.tools = [
       ...deps.tools,
       defineTool({
@@ -153,6 +164,7 @@ export class Agent {
   stop(): void {
     this.paused = true
     this.stopped = true
+    this.answering()
     this.abort.abort(new Error('stopped'))
   }
 
@@ -173,7 +185,9 @@ export class Agent {
       const seconds = this.idling() ? idle!.everySeconds
         : this.autonomous() && !this.paused ? idleSeconds
         : idle?.everySeconds
-      await this.inbox.wait(seconds === undefined ? undefined : seconds * 1000)
+      const waitMs = this.retryAt !== undefined ? Math.max(0, this.retryAt - Date.now())
+        : seconds === undefined ? undefined : seconds * 1000
+      await this.inbox.wait(waitMs)
       if (signal.aborted) return
       await this.runTurn()
     }
@@ -181,15 +195,24 @@ export class Agent {
 
   async runTurn(): Promise<void> {
     let events = this.inbox.drain()
-    if (events.some((e) => e.source === 'chat' || e.source === 'whisper')) this.paused = this.stopped = false
+    if (events.some((e) => e.source === 'chat' || e.source === 'whisper')) {
+      this.paused = this.stopped = false
+      this.answering()
+    }
     events = this.admit(events)
     if (!events.length) {
-      if (this.idling()) {
+      if (this.retryAt !== undefined) {
+        // Even a passive or waiting agent retries: its last turn was left unfinished.
+        if (Date.now() < this.retryAt) return
+        events.push({ source: 'autonomy', text: 'The model failed to answer. Carry on where you left off.' })
+      } else if (this.idling()) {
         if (!this.checkInDue()) return this.runIdleTask()
         this.lastCheckIn = Date.now()
       } else if (this.paused || !this.autonomous()) return
-      const explore = this.config.behavior === 'wanderer' ? ' If there is nothing to do, explore somewhere new.' : ''
-      events.push({ source: 'autonomy', text: `No new messages. Continue working on your mission.${explore}` })
+      if (!events.length) {
+        const explore = this.config.behavior === 'wanderer' ? ' If there is nothing to do, explore somewhere new.' : ''
+        events.push({ source: 'autonomy', text: `No new messages. Continue working on your mission.${explore}` })
+      }
     }
 
     this.abort = new AbortController()
@@ -214,6 +237,7 @@ export class Agent {
           },
         ]
         const reply = await this.complete(messages, specs, signal)
+        this.answering()
         const calls = (reply.tool_calls ?? []).filter((c) => c.type === 'function')
         turn.push({ role: 'assistant', content: reply.content ?? '', ...(calls.length && { tool_calls: calls }) })
         if (reply.content) console.log(`[model] ${reply.content}`)
@@ -239,17 +263,26 @@ export class Agent {
       }
     } catch (error) {
       if (signal.aborted) return
-      console.error('[agent]', error instanceof Error ? error.message : error)
-      // Avoid hammering a broken endpoint from the autonomy timer.
-      this.paused = true
-      this.stopped = true
+      const message = error instanceof Error ? error.message : error
+      // A player's "stop" still holds: there is nothing to retry for.
+      if (this.stopped) return console.error('[agent]', message)
+      // Back off, to avoid hammering a broken endpoint.
+      const delay = Math.min(this.firstRetryMs * 2 ** this.failures++, LONGEST_RETRY_MS)
+      this.retryAt = Date.now() + delay
+      console.error('[agent]', message, `(retrying in ${Math.round(delay / 1000)}s)`)
     }
   }
 
-  /** Whether idle tasks apply right now. Never after "stop" or an error. */
+  /** Forget about earlier model errors. */
+  private answering(): void {
+    this.retryAt = undefined
+    this.failures = 0
+  }
+
+  /** Whether idle tasks apply right now. Never after "stop", or while the model is failing. */
   private idling(): boolean {
     const { idle } = this.config
-    if (!idle || this.stopped) return false
+    if (!idle || this.stopped || this.retryAt !== undefined) return false
     return (idle.when.includes('waiting') && this.paused) || (idle.when.includes('away') && this.away())
   }
 
@@ -292,7 +325,7 @@ export class Agent {
   }
 
   private admit(events: AgentEvent[]): AgentEvent[] {
-    if (!this.stopped) return [...this.held.splice(0), ...events]
+    if (!this.stopped && this.retryAt === undefined) return [...this.held.splice(0), ...events]
     this.held.push(...events.filter((e) => e.source === 'shared'))
     this.held.splice(0, this.held.length - 20)
     return events.filter((e) => e.source !== 'shared')

@@ -147,3 +147,47 @@ test('shared messages do not restart a stopped agent', async () => {
   api.close()
   assert.match(JSON.stringify(api.requests[0].messages), /\[shared\] Miner: come mine/)
 })
+
+test('a model error is retried, and the agent carries on', async () => {
+  const config = parseConfig(yaml('behavior: passive'))
+  const inbox = new Inbox()
+  const seen: string[] = []
+  const stop = new AbortController()
+  const agent = new Agent({
+    config, inbox, tools: [], status: () => 'ok', firstRetryMs: 5,
+    complete: async (messages) => {
+      seen.push(JSON.stringify(messages))
+      if (seen.length < 3) throw new Error('Request timed out.')
+      stop.abort()
+      return { role: 'assistant', content: 'done', refusal: null }
+    },
+  })
+  inbox.push({ source: 'chat', from: 'alex', text: 'go' })
+  await agent.run(stop.signal)
+
+  assert.equal(seen.length, 3)
+  assert.match(seen[2]!, /<alex> go.*Carry on where you left off/)
+})
+
+test('shared messages wait for the retry, and stop cancels it', async () => {
+  const config = parseConfig(yaml())
+  const inbox = new Inbox()
+  let calls = 0
+  const agent = new Agent({
+    config, inbox, tools: [], status: () => 'ok', firstRetryMs: 60_000,
+    complete: async () => {
+      calls++
+      throw new Error('Request timed out.')
+    },
+  })
+  inbox.push({ source: 'chat', from: 'alex', text: 'go' })
+  await agent.runTurn()
+  inbox.push({ source: 'shared', text: 'Miner: come mine' })
+  await agent.runTurn()
+  await agent.runTurn()
+  assert.equal(calls, 1)
+
+  agent.stop()
+  await agent.runTurn()
+  assert.equal(calls, 1)
+})
